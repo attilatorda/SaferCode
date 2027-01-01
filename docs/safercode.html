@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>SaferCode — Design, API &amp; Roadmap</title>
+<style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; line-height: 1.7; margin: 0; padding: 40px 60px; background: #0f172a; color: #e2e8f0; max-width: 1100px; }
+    h1 { color: #38bdf8; border-bottom: 2px solid #1e3a5f; padding-bottom: 10px; }
+    h2 { color: #7dd3fc; margin-top: 2em; }
+    h3 { color: #bae6fd; margin-top: 1.5em; }
+    h4 { color: #e0f2fe; margin-top: 1em; }
+    code { background: #1e293b; padding: 2px 6px; border-radius: 4px; font-family: Consolas, monospace; font-size: 0.92em; color: #93c5fd; }
+    pre { background: #1e293b; padding: 16px 20px; border-radius: 8px; overflow-x: auto; border-left: 3px solid #38bdf8; font-family: Consolas, monospace; font-size: 0.9em; line-height: 1.6; }
+    pre code { background: none; padding: 0; color: #e2e8f0; }
+    .section { margin-bottom: 60px; }
+    .module { background: #162032; border: 1px solid #1e3a5f; border-radius: 8px; padding: 24px 28px; margin: 20px 0; }
+    .flag { display: inline-block; background: #1e3a5f; color: #93c5fd; border-radius: 4px; padding: 2px 8px; font-size: 0.85em; font-family: Consolas, monospace; margin: 2px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+    th { background: #1e3a5f; color: #bae6fd; text-align: left; padding: 8px 12px; }
+    td { padding: 8px 12px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+    td code { font-size: 0.88em; }
+    .note { background: #1a2e1a; border-left: 3px solid #4ade80; padding: 10px 16px; border-radius: 0 6px 6px 0; margin: 12px 0; color: #bbf7d0; }
+    .warn { background: #2d1a0a; border-left: 3px solid #fb923c; padding: 10px 16px; border-radius: 0 6px 6px 0; margin: 12px 0; color: #fed7aa; }
+    .fixed { background: #0d2218; border-left: 3px solid #4ade80; padding: 10px 16px; border-radius: 0 6px 6px 0; margin: 12px 0; color: #86efac; font-size: 0.92em; }
+    a { color: #38bdf8; }
+    hr { border: none; border-top: 1px solid #1e3a5f; margin: 40px 0; }
+    .toc a { display: block; color: #93c5fd; text-decoration: none; padding: 3px 0; }
+    .toc a:hover { color: #38bdf8; }
+    .toc { background: #162032; border: 1px solid #1e3a5f; border-radius: 8px; padding: 20px 28px; margin-bottom: 40px; }
+    .roadmap-grid { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 20px; }
+    .roadmap-card { background: #162032; border: 1px solid #1e3a5f; border-radius: 12px; padding: 20px; flex: 1 1 280px; }
+    .roadmap-card h4 { margin-top: 0; color: #7dd3fc; }
+    .status-draft { color: #facc15; }
+    .status-planned { color: #4ade80; }
+    .status-deferred { color: #f87171; }
+    .issue-grid { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+    .issue-item { border-radius: 8px; padding: 14px 18px; }
+    .issue-item h4 { margin: 0 0 6px; font-size: 0.95em; }
+    .issue-item p  { margin: 0; font-size: 0.9em; color: #cbd5e1; }
+    .sev-fixed  { background: #0d2218; border: 1px solid #4ade80; }
+    .sev-fixed h4  { color: #86efac; }
+    .sev-high   { background: #1e0a0a; border: 1px solid #ef4444; }
+    .sev-high h4   { color: #fca5a5; }
+    .sev-medium { background: #1c1500; border: 1px solid #f59e0b; }
+    .sev-medium h4 { color: #fde68a; }
+    .sev-low    { background: #111827; border: 1px solid #4b5563; }
+    .sev-low h4    { color: #9ca3af; }
+    .sev-tag { display: inline-block; border-radius: 4px; padding: 1px 8px; font-size: 0.75em; font-weight: bold; margin-right: 8px; }
+    .t-fixed  { background: #14532d; color: #86efac; }
+    .t-high   { background: #7f1d1d; color: #fca5a5; }
+    .t-medium { background: #78350f; color: #fde68a; }
+    .t-low    { background: #1f2937; color: #9ca3af; }
+    .nextstep-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+    .nextstep-card { background: #162032; border: 1px solid #1e3a5f; border-radius: 8px; padding: 16px 20px; }
+    .nextstep-card h4 { margin: 0 0 8px; color: #7dd3fc; font-size: 0.95em; }
+    .nextstep-card p  { margin: 0; font-size: 0.88em; color: #94a3b8; }
+    .nextstep-card.done { border-color: #4ade80; background: #0d2218; }
+    .nextstep-card.done h4 { color: #86efac; }
+    @media (max-width: 700px) { .nextstep-grid { grid-template-columns: 1fr; } body { padding: 20px; } }
+    /* ── Roadmap groups ── */
+    .rg { margin-top: 36px; }
+    .rg-title { font-size: 0.78em; font-weight: bold; text-transform: uppercase; letter-spacing: 0.1em; color: #7dd3fc; border-bottom: 1px solid #1e3a5f; padding-bottom: 6px; margin-bottom: 18px; }
+    /* ── Card design notes ── */
+    .roadmap-card .dn { margin-top: 10px; padding-top: 9px; border-top: 1px solid #1e3a5f; font-size: 0.8em; color: #475569; line-height: 1.6; }
+    .roadmap-card .dn b { color: #7dd3fc; display: block; margin-bottom: 3px; }
+    .roadmap-card .dn code { font-size: 0.88em; }
+    .roadmap-card .dn .verdict { background: #0d2218; border-left: 2px solid #4ade80; padding: 6px 10px; margin-top: 8px; color: #86efac; border-radius: 0 4px 4px 0; font-size: 0.95em; }
+    .roadmap-card .alt { margin-top: 8px; background: #0d1e2e; border-left: 2px solid #38bdf8; padding: 6px 10px; border-radius: 0 4px 4px 0; font-size: 0.79em; color: #7dd3fc; }
+    .roadmap-card .alt a { color: #38bdf8; }
+    /* ── Card status variants ── */
+    .status-discuss { color: #c084fc; }
+    .status-wrap { color: #34d399; }
+    .status-scope { color: #f59e0b; }
+    .roadmap-card.discuss { border-color: #581c87; background: #13082a; }
+    .roadmap-card.discuss h4 { color: #c084fc; }
+    .roadmap-card.discuss .dn { color: #5b3a8a; border-top-color: #2e1065; }
+    .roadmap-card.wrap { border-color: #0e4429; background: #071a10; }
+    .roadmap-card.wrap h4 { color: #34d399; }
+    .roadmap-card.scope { border-color: #78350f; background: #1c1000; }
+    .roadmap-card.scope h4 { color: #fbbf24; }
+    /* ── Object system investigation section ── */
+    .investigation { background: #111c2e; border: 1px solid #1e3a5f; border-radius: 10px; padding: 24px 28px; margin: 24px 0; }
+    .investigation h3 { color: #7dd3fc; margin-top: 0; font-size: 1em; }
+    .investigation .question { font-size: 0.85em; color: #94a3b8; font-style: italic; margin-bottom: 10px; }
+    .investigation p { font-size: 0.92em; margin: 8px 0; }
+    .investigation .inv-verdict { background: #0d2218; border-left: 3px solid #4ade80; padding: 8px 14px; margin-top: 12px; color: #86efac; border-radius: 0 6px 6px 0; font-size: 0.88em; }
+    .investigation .inv-warn { background: #1c1500; border-left: 3px solid #f59e0b; padding: 8px 14px; margin-top: 8px; color: #fde68a; border-radius: 0 6px 6px 0; font-size: 0.88em; }
+    .stack-diagram { background: #0d1620; border: 1px solid #1e3a5f; border-radius: 6px; padding: 14px 18px; margin: 16px 0; font-family: Consolas, monospace; font-size: 0.82em; color: #7dd3fc; line-height: 1.8; }
+    .stack-diagram .row { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+    .stack-diagram .layer { background: #162032; border: 1px solid #1e3a5f; border-radius: 4px; padding: 2px 10px; font-size: 0.9em; }
+    .stack-diagram .arrow { color: #475569; }
+</style>
+</head>
+<body>
+
+<h1>SaferCode</h1>
+<p><em>Design document from April 2026. It uses its own internal numbering (v1.1, v1.2); the released versions are listed in <a href="../CHANGELOG.md">CHANGELOG.md</a>.</em></p>
+<p>
+SaferCode is a lightweight, header-only C library providing low-level safety primitives:
+unified memory allocation, RAII-style cleanup, arena allocation, sentinel guard regions,
+reference tracking, length-prefixed strings with a builder, and cross-platform logging.
+Foundation layer for <a href="../HashDB/hashdb.html">HashDB</a>.
+</p>
+<p>All headers work with <strong>C11</strong> on Windows (MinGW / MSVC) and POSIX systems.</p>
+
+<div class="toc">
+<strong>Contents</strong>
+<a href="#changelog">Changelog</a>
+<a href="#build">Build &amp; Integration</a>
+<a href="#sc_sentinel">sc_sentinel.h</a>
+<a href="#sc_raii">sc_raii.h</a>
+<a href="#sc_arena">sc_arena.h</a>
+<a href="#sc_string">sc_string.h</a>
+<a href="#sc_string_builder">sc_string_builder.h</a>
+<a href="#sc_log">sc_log.h</a>
+<a href="#sc_reftracker">sc_reftracker.h</a>
+<a href="#layers">Layered Architecture</a>
+<a href="#philosophy">Design Philosophy</a>
+<a href="#issues">Known Issues</a>
+<a href="#nextsteps">Next Steps</a>
+<a href="#object-system">Object System — Investigation</a>
+<a href="#roadmap">Future Roadmap</a>
+<a href="#sc_checker">sc_checker</a>
+<a href="#sc_version">sc_version.h</a>
+<a href="examples.html">Examples &amp; Tutorial Ideas</a>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="changelog">
+<h1>Changelog</h1>
+
+<h2>v1.2 — current</h2>
+<table>
+<tr><th>File</th><th>Issue</th><th>Change</th></tr>
+<tr>
+  <td><code>sc_sentinel.h</code></td><td>#3</td>
+  <td>Added <code>sc_sentinel_realloc(void *ptr, size_t new_bytes)</code>. Validates old guard bytes, allocates a new guarded block, copies data, removes the old block atomically under lock. <code>ptr==NULL</code> delegates to alloc; <code>new_bytes==0</code> frees and returns NULL.</td>
+</tr>
+<tr>
+  <td><code>sc_raii.h</code></td><td>#3</td>
+  <td>Added <code>SC_REALLOC(ptr, sz)</code> routed through <code>sc_sentinel_realloc</code> in debug / plain <code>realloc</code> in release. Added <code>RESIZE_ARRAY</code>, <code>SAFE_RESIZE_ARRAY</code>.</td>
+</tr>
+<tr>
+  <td><code>sc_string.h</code></td><td>#1</td>
+  <td>All four allocation functions now use <code>SC_ALLOC</code>/<code>SC_FREE</code>. Heap strings are sentinel-guarded in debug builds. Adds <code>#include "sc_raii.h"</code>.</td>
+</tr>
+<tr>
+  <td><code>sc_reftracker.h</code></td><td>#2</td>
+  <td>Internal ref-array uses <code>SC_ALLOC</code>/<code>SC_FREE</code> + copy-grow. <code>realloc</code> removed. Tracker memory is now sentinel-guarded.</td>
+</tr>
+<tr>
+  <td><code>sc_log.h</code></td><td>#7</td>
+  <td>Replaced deprecated <code>inet_addr()</code> with <code>inet_pton(AF_INET, ...)</code>. Return value checked; invalid addresses return <code>-1</code> with a logged error. Added <code>ws2tcpip.h</code> include on Windows.</td>
+</tr>
+<tr>
+  <td><code>sc_string_builder.h</code></td><td>#4</td>
+  <td>Removed <code>void *_arena_placeholder</code> ABI hack. <code>sc_arena.h</code> is now unconditionally included. <code>sc_string_builder_t</code> has a consistent layout in all translation units.</td>
+</tr>
+<tr>
+  <td><code>sc_arena.h</code></td><td>#5, #8</td>
+  <td>Added <code>SC_ARENA_NO_GROW</code> hard-fail mode and cleaned up grow semantics: <code>_sc_arena_grow()</code> now accepts required minimum capacity directly.</td>
+</tr>
+<tr>
+  <td><code>sc_string_builder.h</code></td><td>#6</td>
+  <td>Heap finish path is now zero-copy: builder stores heap buffers in <code>SC_String</code>-compatible layout and returns without redundant allocation/copy.</td>
+</tr>
+<tr>
+  <td><code>sc_version.h</code></td><td>#9</td>
+  <td>Implemented central version macros: <code>SC_VERSION</code>, <code>SC_MAKE_VERSION</code>, and <code>SC_REQUIRE_VERSION</code>.</td>
+</tr>
+</table>
+
+<h3>Remaining open issues</h3>
+<table>
+<tr><th>ID</th><th>Severity</th><th>Summary</th></tr>
+<tr><td>—</td><td>—</td><td>No currently tracked open core issues in this document.</td></tr>
+</table>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="build">
+<h1>Build &amp; Integration</h1>
+
+<p>SaferCode is header-only. Point your include path at <code>SaferCode/include/</code>.</p>
+
+<h2>CMake (recommended)</h2>
+<pre><code>add_subdirectory(path/to/SaferCode SaferCode_build)
+target_link_libraries(your_target PRIVATE safercode)
+</code></pre>
+
+<h2>Compile flags</h2>
+<table>
+<tr><th>Flag</th><th>Default</th><th>Effect</th></tr>
+<tr><td><code>SC_DEBUG_SENTINEL</code></td><td>ON (CMake)</td><td>Sentinel guard bytes + background checker; all SC_ALLOC/SC_REALLOC/SC_FREE go through sentinel</td></tr>
+<tr><td><code>SC_REF_THREAD_SAFE</code></td><td>off</td><td>Mutex-protects all <code>sc_reftracker_t</code> operations</td></tr>
+<tr><td><code>SC_RAII_DEBUG</code></td><td>off</td><td>Enables <code>SC_RAII_LOG()</code> stderr tracing</td></tr>
+<tr><td><code>SC_ARENA_DEFAULT_ALIGNMENT</code></td><td>16</td><td>Alignment in <code>sc_arena_alloc()</code></td></tr>
+</table>
+
+<h2>Required include order</h2>
+<table>
+<tr><th>Header</th><th>Depends on</th><th>Notes</th></tr>
+<tr><td><code>sc_sentinel.h</code></td><td>stdlib, pthreads / Win32</td><td>Before any direct <code>&lt;windows.h&gt;</code> to define <code>WIN32_LEAN_AND_MEAN</code> first</td></tr>
+<tr><td><code>sc_raii.h</code></td><td><code>sc_sentinel.h</code> when <code>SC_DEBUG_SENTINEL</code></td><td>Source of <code>SC_ALLOC</code> / <code>SC_REALLOC</code> / <code>SC_FREE</code></td></tr>
+<tr><td><code>sc_arena.h</code></td><td><code>sc_raii.h</code></td><td>Uses <code>SC_ALLOC</code>/<code>SC_FREE</code> for growth; defines <code>AUTO_ARENA</code></td></tr>
+<tr><td><code>sc_string.h</code></td><td><code>sc_raii.h</code> (v1.1+)</td><td>Now uses <code>SC_ALLOC</code>/<code>SC_FREE</code></td></tr>
+<tr><td><code>sc_string_builder.h</code></td><td><code>sc_arena.h</code>, <code>sc_string.h</code>, <code>sc_raii.h</code></td><td>All included internally (v1.1+) — just include this one header</td></tr>
+<tr><td><code>sc_log.h</code></td><td>stdlib, Winsock2 / BSD</td><td>After sentinel to avoid winsock1/2 conflict</td></tr>
+<tr><td><code>sc_reftracker.h</code></td><td><code>sc_raii.h</code> (v1.1+)</td><td>Now uses <code>SC_ALLOC</code>/<code>SC_FREE</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="sc_sentinel">
+<h1>sc_sentinel.h — Memory Sentinel</h1>
+
+<p>Wraps heap allocations with redzone guard regions. Background thread scans live
+allocations. Debug-only: in release builds all functions become thin stdlib wrappers.</p>
+
+<h2>Memory layout</h2>
+<pre><code>+----------------------+----------------+----------------------+
+|  SC_SENTINEL_SIZE    |   user data    |  SC_SENTINEL_SIZE    |
+|  bytes (0xAB fill)   |  (returned)    |  bytes (0xAB fill)   |
++----------------------+----------------+----------------------+
+ ^ base_ptr                              ^ user_ptr + user_size
+</code></pre>
+
+<h2>Configuration</h2>
+<table>
+<tr><th>Macro</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>SC_SENTINEL_SIZE</code></td><td>16</td><td>Guard bytes on each side</td></tr>
+<tr><td><code>SC_SENTINEL_PATTERN</code></td><td>0xAB</td><td>Fill byte</td></tr>
+<tr><td><code>SC_SENTINEL_CHECK_INTERVAL_MS</code></td><td>500</td><td>Background scan interval (ms)</td></tr>
+</table>
+
+<h2>API</h2>
+<div class="module">
+<pre><code>void*  sc_sentinel_alloc(size_t user_bytes);
+void*  sc_sentinel_realloc(void *ptr, size_t new_bytes);  // added v1.1
+void   sc_sentinel_free(void *ptr);
+
+void   sc_sentinel_start(void);
+void   sc_sentinel_stop(void);
+</code></pre>
+</div>
+
+<div class="fixed">
+<strong>Fixed v1.1 — Issue #3:</strong> <code>sc_sentinel_realloc()</code> added.
+Debug mode: validates old guards, allocates new guarded block, copies data, removes old block under lock.
+Release mode: plain <code>realloc()</code>. Eliminates the alloc-copy-free pattern that was duplicated in three places.
+</div>
+
+<div class="warn"><strong>Header-only:</strong> global state is <code>static</code>. Include in exactly one <code>.c</code> per binary.</div>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="sc_raii">
+<h1>sc_raii.h — RAII &amp; Allocation</h1>
+
+<p>Unified allocation interface + scope-based cleanup on GCC/Clang.</p>
+
+<h2>Core macros</h2>
+<div class="module">
+<pre><code>SC_ALLOC(sz)          // malloc or sc_sentinel_alloc
+SC_ALLOC_ZERO(sz)     // calloc or memset(sc_sentinel_alloc(...), 0, ...)
+SC_REALLOC(ptr, sz)   // realloc or sc_sentinel_realloc   -- NEW v1.4
+SC_FREE(ptr)          // free or sc_sentinel_free
+</code></pre>
+</div>
+
+<h2>Allocation helpers</h2>
+<table>
+<tr><th>Macro</th><th>Expands to</th></tr>
+<tr><td><code>NEW(T)</code></td><td><code>(T*)SC_ALLOC(sizeof(T))</code></td></tr>
+<tr><td><code>NEW_ZERO(T)</code></td><td><code>(T*)SC_ALLOC_ZERO(sizeof(T))</code></td></tr>
+<tr><td><code>NEW_ARRAY(T,n)</code></td><td><code>(T*)SC_ALLOC(sizeof(T)*(n))</code></td></tr>
+<tr><td><code>NEW_ZERO_ARRAY(T,n)</code></td><td><code>(T*)SC_ALLOC_ZERO(sizeof(T)*(n))</code></td></tr>
+<tr><td><code>RESIZE_ARRAY(T,p,n)</code></td><td><code>(T*)SC_REALLOC(p, sizeof(T)*(n))</code> — NEW v1.4</td></tr>
+<tr><td><code>FREE_PTR(p)</code></td><td><code>SC_FREE(p); p=NULL</code></td></tr>
+<tr><td><code>SAFE_NEW(T)</code></td><td>Checked alloc — abort on OOM</td></tr>
+<tr><td><code>SAFE_NEW_ARRAY(T,n)</code></td><td>Checked alloc — abort on OOM</td></tr>
+<tr><td><code>SAFE_RESIZE_ARRAY(T,p,n)</code></td><td>Checked realloc — abort on OOM — NEW v1.4</td></tr>
+</table>
+
+<h2>Scope-based cleanup</h2>
+<table>
+<tr><th>Macro</th><th>Applies to</th><th>Action</th></tr>
+<tr><td><code>AUTO_FREE_PTR / AUTO_PTR</code></td><td>heap pointer</td><td><code>SC_FREE(*p); *p=NULL</code></td></tr>
+<tr><td><code>AUTO_CHARBUF</code></td><td><code>char*</code> buffer</td><td><code>SC_FREE(*p); *p=NULL</code></td></tr>
+<tr><td><code>AUTO_FILE</code></td><td><code>FILE*</code></td><td><code>fclose</code></td></tr>
+<tr><td><code>AUTO_FD</code></td><td><code>int</code> fd (POSIX)</td><td><code>close</code></td></tr>
+<tr><td><code>AUTO_DIR</code></td><td><code>DIR*</code> (POSIX)</td><td><code>closedir</code></td></tr>
+<tr><td><code>AUTODESTROY(T,fn)</code></td><td>typed pointer</td><td>calls <code>fn</code></td></tr>
+<tr><td><code>AUTO_ARENA</code></td><td><code>sc_arena_t</code></td><td><code>sc_arena_destroy</code></td></tr>
+<tr><td><code>AUTO_STRING_BUILDER</code></td><td><code>sc_string_builder_t</code></td><td><code>sc_sb_free</code></td></tr>
+</table>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="sc_arena">
+<h1>sc_arena.h — Arena Allocator</h1>
+
+<p>Linear bump-pointer allocator. O(1) alloc, bulk-free only.</p>
+
+<h2>Modes</h2>
+<table>
+<tr><th>Mode</th><th>Init</th><th>Grows?</th><th>Owns buffer?</th></tr>
+<tr><td>Dynamic</td><td><code>sc_arena_init(&amp;a, cap)</code></td><td>Yes — <code>SC_ALLOC</code> + copy</td><td>Yes</td></tr>
+<tr><td>Fixed</td><td><code>sc_arena_init_fixed(&amp;a, buf, size)</code></td><td>No — NULL on OOM</td><td>No</td></tr>
+</table>
+
+<h2>API</h2>
+<div class="module">
+<pre><code>int  sc_arena_init(sc_arena_t *a, size_t cap);
+void sc_arena_init_fixed(sc_arena_t *a, void *buf, size_t size);
+void sc_arena_reset(sc_arena_t *a);
+void sc_arena_destroy(sc_arena_t *a);
+
+void*      sc_arena_alloc(sc_arena_t *a, size_t size);     // aligned, uninit
+void*      sc_arena_calloc(sc_arena_t *a, size_t size);    // zero-init
+char*      sc_arena_strdup(sc_arena_t *a, const char *s);
+SC_String* sc_arena_string_dup(sc_arena_t *a, const SC_String *src);
+
+size_t sc_arena_used(const sc_arena_t *a);
+size_t sc_arena_remaining(const sc_arena_t *a);
+size_t sc_arena_capacity(const sc_arena_t *a);
+</code></pre>
+</div>
+
+<div class="warn">
+<strong>Note:</strong> dynamic arena growth can invalidate prior pointers.
+For hard-fail behavior instead of relocation, define <code>SC_ARENA_NO_GROW=1</code>.
+</div>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="sc_string">
+<h1>sc_string.h — Length-Prefixed String</h1>
+
+<h2>Layout</h2>
+<pre><code>typedef struct { uint32_t length; char data[]; } SC_String;
+</code></pre>
+
+<h2>API</h2>
+<div class="module">
+<pre><code>SC_String* sc_string_new(const char *src, uint32_t len);
+SC_String* sc_string_from_cstr(const char *cstr);
+SC_String* sc_string_clone(const SC_String *src);
+void       sc_string_free(SC_String *s);   // heap strings only
+
+int  sc_string_compare(const SC_String *a, const SC_String *b);
+void sc_string_to_cstr(const SC_String *s, char *out, size_t out_size);
+</code></pre>
+</div>
+
+<div class="fixed">
+<strong>Fixed v1.1 — Issue #1:</strong>
+All four allocation functions now use <code>SC_ALLOC</code>/<code>SC_FREE</code>.
+Heap-allocated <code>SC_String</code> objects are now sentinel-guarded in debug builds.
+</div>
+
+<div class="note">
+<strong>Arena strings</strong> — created via <code>sc_arena_string_dup()</code> or
+<code>sc_sb_finish()</code> in arena mode — are freed by arena reset/destroy and must
+<strong>not</strong> be passed to <code>sc_string_free()</code>.
+</div>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="sc_string_builder">
+<h1>sc_string_builder.h — String Builder</h1>
+
+<p>Mutable string accumulator. Amortised O(1) append. <code>sc_sb_finish()</code> produces an
+<code>SC_String</code> and resets the builder.</p>
+
+<h2>Modes</h2>
+<table>
+<tr><th>Mode</th><th>Init</th><th>Result of sc_sb_finish()</th></tr>
+<tr><td>Heap</td><td><code>sc_sb_init(&amp;sb, cap)</code></td><td>Heap <code>SC_String</code>; call <code>sc_string_free()</code></td></tr>
+<tr><td>Arena</td><td><code>sc_sb_init_arena(&amp;sb, arena, cap)</code></td><td>Arena <code>SC_String</code>; freed by arena</td></tr>
+</table>
+
+<h2>API</h2>
+<div class="module">
+<pre><code>void sc_sb_init(sc_string_builder_t *sb, size_t cap);
+void sc_sb_init_arena(sc_string_builder_t *sb, sc_arena_t *arena, size_t cap);
+
+int sc_sb_append(sc_string_builder_t *sb, const char *data, size_t len);
+int sc_sb_append_cstr(sc_string_builder_t *sb, const char *cstr);
+int sc_sb_append_char(sc_string_builder_t *sb, char ch);
+int sc_sb_append_string(sc_string_builder_t *sb, const SC_String *s);
+int sc_sb_append_printf(sc_string_builder_t *sb, const char *fmt, ...);
+
+SC_String* sc_sb_finish(sc_string_builder_t *sb);
+
+void sc_sb_reset(sc_string_builder_t *sb);
+void sc_sb_free(sc_string_builder_t *sb);
+
+SC_String* sc_string_join(const SC_String **strs, size_t count, const char *sep);
+</code></pre>
+</div>
+
+<div class="fixed">
+<strong>Fixed v1.1 — Issue #4:</strong>
+<code>sc_arena.h</code> unconditionally included. <code>_arena_placeholder</code> removed.
+<code>sc_string_builder_t</code> has a stable, identical layout in every translation unit.
+</div>
+
+<h2>RAII example</h2>
+<pre><code>#include "sc_string_builder.h"
+
+void build_msg(const char *user, int code) {
+    AUTO_STRING_BUILDER sc_string_builder_t sb;
+    sc_sb_init(&amp;sb, 128);
+    sc_sb_append_cstr(&amp;sb, "Hello, ");
+    sc_sb_append_cstr(&amp;sb, user);
+    sc_sb_append_printf(&amp;sb, " (code=%d)", code);
+    SC_String *msg = sc_sb_finish(&amp;sb);
+    // sb freed automatically on scope exit
+    sc_string_free(msg);
+}
+</code></pre>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="sc_log">
+<h1>sc_log.h — Logging</h1>
+
+<p>Cross-platform, header-only logger. Single global instance, reconfigurable at runtime.</p>
+
+<h2>Targets &amp; levels</h2>
+<table>
+<tr><th>Target</th><th>param</th><th>Notes</th></tr>
+<tr><td><code>LOG_CONSOLE</code></td><td>NULL</td><td>stdout, flushed per message</td></tr>
+<tr><td><code>LOG_FILE</code></td><td>path</td><td>Append mode, flushed per message</td></tr>
+<tr><td><code>LOG_NETWORK</code></td><td>"host:port"</td><td>TCP; Winsock2 on Windows, BSD on POSIX</td></tr>
+</table>
+<table>
+<tr><th>Level</th><th>Value</th></tr>
+<tr><td><code>LOG_DEBUG</code></td><td>0</td></tr>
+<tr><td><code>LOG_INFO</code></td><td>1</td></tr>
+<tr><td><code>LOG_WARN</code></td><td>2</td></tr>
+<tr><td><code>LOG_ERROR</code></td><td>3</td></tr>
+</table>
+
+<h2>API</h2>
+<div class="module">
+<pre><code>int  log_init(log_target_t target, log_level_t min_level, const char *param);
+void log_message(log_level_t level, const char *fmt, ...);
+int  log_change(log_target_t target, log_level_t min_level, const char *param);
+void log_close(void);
+</code></pre>
+</div>
+
+<div class="fixed">
+<strong>Fixed v1.1 — Issue #7:</strong>
+<code>LOG_NETWORK</code> now uses <code>inet_pton(AF_INET, host, &amp;addr.sin_addr)</code>.
+Return value is checked; an invalid host address now logs <code>[SC_LOG] invalid host address: '...'</code>
+and returns <code>-1</code> instead of silently connecting to the broadcast address.
+<code>ws2tcpip.h</code> included on Windows for <code>inet_pton</code> availability.
+</div>
+
+<div class="warn"><strong>Header-only:</strong> <code>g_sc_logger</code> is <code>static</code>. Include in exactly one <code>.c</code> per binary.</div>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="sc_reftracker">
+<h1>sc_reftracker.h — Reference Tracker</h1>
+
+<p>Nullifies all registered pointers on object destruction, preventing use-after-free.
+Ported from <a href="https://github.com/attilatorda/ReferenceTracker">attilatorda/ReferenceTracker</a> (MIT).</p>
+
+<h2>How it works</h2>
+<pre><code>MyObj *obj = malloc(sizeof(MyObj));
+sc_reftracker_init(&amp;obj-&gt;tracker);
+
+MyObj *ref1 = obj, *ref2 = obj;
+sc_reftracker_add(&amp;obj-&gt;tracker, (void**)&amp;ref1);
+sc_reftracker_add(&amp;obj-&gt;tracker, (void**)&amp;ref2);
+
+sc_reftracker_clear(&amp;obj-&gt;tracker);   // ref1 = ref2 = NULL
+sc_reftracker_free(&amp;obj-&gt;tracker);
+free(obj);
+if (ref1) { /* safe */ }
+</code></pre>
+
+<h2>API</h2>
+<div class="module">
+<pre><code>int  sc_reftracker_init(sc_reftracker_t *rt);
+void sc_reftracker_free(sc_reftracker_t *rt);
+int  sc_reftracker_add(sc_reftracker_t *rt, void **ref);
+void sc_reftracker_remove(sc_reftracker_t *rt, void **ref);
+void sc_reftracker_clear(sc_reftracker_t *rt);
+void sc_reftracker_dump(const sc_reftracker_t *rt);
+</code></pre>
+</div>
+
+<h2>Thread safety</h2>
+<table>
+<tr><th>Variant</th><th>Enable</th><th>Mutex</th></tr>
+<tr><td>Thread-unsafe (default)</td><td>no flag</td><td><code>int</code> placeholder — all lock ops are no-ops</td></tr>
+<tr><td>Thread-safe</td><td><code>-DSC_REF_THREAD_SAFE</code></td><td><code>CRITICAL_SECTION</code> / <code>pthread_mutex_t</code></td></tr>
+</table>
+
+<div class="fixed">
+<strong>Fixed v1.1 — Issue #2:</strong>
+Internal ref-array now uses <code>SC_ALLOC</code>/<code>SC_FREE</code> + explicit copy-grow (no more <code>realloc</code>).
+The tracker's own memory is now sentinel-guarded in debug builds.
+</div>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="layers">
+<h1>Layered Architecture</h1>
+
+<pre><code>+------------------------------------------------------------------+
+|                   Consumer (HashDB, application, ...)            |
++------------------------------------------------------------------+
+|  sc_string_builder.h   Mutable builder -> SC_String             |
++----------------------------+-------------------------------------+
+|  sc_arena.h                |  sc_string.h  (v1.1: SC_ALLOC)    |
++----------------------------+-------------------------------------+
+|  sc_raii.h    SC_ALLOC / SC_REALLOC / SC_FREE, NEW*, AUTO_*     |
++------------------------------------------------------------------+
+|  sc_sentinel.h  Guard bytes + sc_sentinel_realloc  (v1.1)      |
+|                 (compiled away when SC_DEBUG_SENTINEL is off)   |
++------------------------------------------------------------------+
+|  sc_reftracker.h (v1.1: SC_ALLOC)   sc_log.h (v1.1: inet_pton) |
++------------------------------------------------------------------+
+|              C standard library (malloc / free / pthreads)     |
++------------------------------------------------------------------+
+</code></pre>
+
+<p>
+After v1.1, all heap-allocating code routes through <code>SC_ALLOC</code>/<code>SC_REALLOC</code>/<code>SC_FREE</code>.
+The sentinel system covers the entire library's memory uniformly in debug builds.
+</p>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="philosophy">
+<h1>Design Philosophy</h1>
+<ul>
+    <li><strong>Zero overhead in release mode</strong> — all debug features resolve to direct stdlib calls when disabled.</li>
+    <li><strong>Uniform debug coverage</strong> — after v1.1, sentinel guard bytes cover every heap allocation in the library, not just consumer code.</li>
+    <li><strong>Header-only</strong> — no build steps; drop <code>include/</code> on the search path.</li>
+    <li><strong>Cross-platform</strong> — Win32/CriticalSection on Windows; pthreads/mutex on POSIX.</li>
+    <li><strong>Layered</strong> — single responsibility per header; include only what you need.</li>
+    <li><strong>C11</strong> — flexible arrays, <code>static inline</code>, no C++ required.</li>
+</ul>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="issues">
+<h1>Known Issues</h1>
+
+<div class="issue-grid">
+
+  <div class="issue-item sev-fixed">
+    <h4><span class="sev-tag t-fixed">FIXED v1.1 #1</span> sc_string.h used raw malloc/free</h4>
+    <p>All allocation functions now use <code>SC_ALLOC</code>/<code>SC_FREE</code>. Heap strings are sentinel-guarded.</p>
+  </div>
+
+  <div class="issue-item sev-fixed">
+    <h4><span class="sev-tag t-fixed">FIXED v1.1 #2</span> sc_reftracker.h used raw malloc/realloc/free</h4>
+    <p>Internal ref-array uses <code>SC_ALLOC</code>/<code>SC_FREE</code> + copy-grow. Tracker memory is sentinel-guarded.</p>
+  </div>
+
+  <div class="issue-item sev-fixed">
+    <h4><span class="sev-tag t-fixed">FIXED v1.1 #3</span> No sc_sentinel_realloc()</h4>
+    <p><code>sc_sentinel_realloc()</code> added to <code>sc_sentinel.h</code>. <code>SC_REALLOC</code>, <code>RESIZE_ARRAY</code>, <code>SAFE_RESIZE_ARRAY</code> added to <code>sc_raii.h</code>.</p>
+  </div>
+
+  <div class="issue-item sev-fixed">
+    <h4><span class="sev-tag t-fixed">FIXED v1.1 #4</span> sc_string_builder_t ABI instability</h4>
+    <p><code>sc_arena.h</code> unconditionally included. <code>_arena_placeholder</code> removed. Layout identical in all TUs.</p>
+  </div>
+
+  <div class="issue-item sev-fixed">
+    <h4><span class="sev-tag t-fixed">FIXED v1.1 #7</span> sc_log.h LOG_NETWORK used deprecated inet_addr()</h4>
+    <p>Replaced with <code>inet_pton()</code>. Return value checked. Invalid addresses return <code>-1</code> with a log message.</p>
+  </div>
+
+  <div class="issue-item sev-fixed">
+    <h4><span class="sev-tag t-fixed">FIXED v1.2 #5</span> Dynamic arena growth had no opt-in hard-fail mode</h4>
+    <p><code>SC_ARENA_NO_GROW</code> added. When enabled, growth aborts with a clear message rather than relocating arena memory.</p>
+  </div>
+
+  <div class="issue-item sev-fixed">
+    <h4><span class="sev-tag t-fixed">FIXED v1.2 #6</span> sc_sb_finish() heap path redundant alloc + copy</h4>
+    <p>Heap builder buffers now use <code>SC_String</code>-compatible backing storage. <code>sc_sb_finish()</code> returns zero-copy in heap mode.</p>
+  </div>
+
+  <div class="issue-item sev-fixed">
+    <h4><span class="sev-tag t-fixed">FIXED v1.2 #8</span> _sc_arena_grow() misleading needed argument</h4>
+    <p>Grow helper now receives explicit minimum required capacity, making behavior and intent match.</p>
+  </div>
+
+  <div class="issue-item sev-fixed">
+    <h4><span class="sev-tag t-fixed">FIXED v1.2 #9</span> No centralised sc_version.h</h4>
+    <p><code>sc_version.h</code> implemented with library version constants and compile-time version requirement macro.</p>
+  </div>
+
+</div>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="nextsteps">
+<h1>Next Steps</h1>
+
+<div class="nextstep-grid">
+  <div class="nextstep-card done"><h4>&#10003; 1 — sc_string.h SC_ALLOC/SC_FREE</h4><p>Done v1.1</p></div>
+  <div class="nextstep-card done"><h4>&#10003; 2 — sc_reftracker.h SC_ALLOC + copy-grow</h4><p>Done v1.1</p></div>
+  <div class="nextstep-card done"><h4>&#10003; 3 — sc_sentinel_realloc() + SC_REALLOC</h4><p>Done v1.1</p></div>
+  <div class="nextstep-card done"><h4>&#10003; 4 — inet_addr fix in sc_log.h</h4><p>Done v1.1</p></div>
+  <div class="nextstep-card done"><h4>&#10003; 5 — sc_string_builder_t ABI fix</h4><p>Done v1.1</p></div>
+
+  <div class="nextstep-card done"><h4>&#10003; 6 — sc_sb_finish() zero-copy optimisation</h4><p>Done v1.2</p></div>
+
+  <div class="nextstep-card done"><h4>&#10003; 7 — SC_ARENA_NO_GROW flag</h4><p>Done v1.2</p></div>
+
+  <div class="nextstep-card done"><h4>&#10003; 8 — sc_version.h</h4><p>Done v1.2</p></div>
+
+</div>
+</div>
+
+<!-- ================================================================== -->
+<div class="section" id="object-system">
+<h1>Object System — Design Investigation</h1>
+
+<p>
+Three candidate models were evaluated for building an object system in SaferCode,
+with GUI widget hierarchies as the primary use case.
+The question is not which model is theoretically best, but which gives the right
+power-to-complexity ratio for a header-only C safety library.
+</p>
+
+<!-- ─── Question 1 ─────────────────────────────────────────── -->
+<div class="investigation">
+<h3>Question 1 — Virtual functions / vtable-based objects</h3>
+<div class="question">Does it make sense to add an object system using virtual functions?</div>
+
+<p>
+<strong>Short answer: yes — as an extension of sc_iface.h, not a replacement.</strong>
+The vtable model is proven in production: GTK is built on GObject (LGPL), which is exactly
+this pattern in C — structs containing function-pointer tables, single inheritance via
+struct embedding, macro-generated type-checking boilerplate.
+GObject's downside is the enormous registration ceremony (every class needs
+<code>G_DEFINE_TYPE</code>, <code>G_DECLARE_FINAL_TYPE</code>, type IDs, etc.).
+SaferCode can avoid that by making inheritance compile-time rather than runtime-registered.
+</p>
+<p>
+The already-planned <code>sc_iface.h</code> provides the vtable dispatch primitive.
+What is missing to make it a <em>full object system</em> is a small layer on top:
+</p>
+<ul style="font-size:0.92em;">
+  <li><strong>Class descriptor</strong> — a <code>static const SC_ClassDesc</code> per class containing: name, parent pointer, vtable pointer, object size, constructor, destructor.</li>
+  <li><strong>Single inheritance</strong> via struct embedding: every derived object begins with its parent struct as the first field, exactly as GObject does — and as C guarantees pointer aliasability between first-field structs.</li>
+  <li><strong>Type checking</strong> — <code>SC_ISA(obj, Class)</code> walks the class descriptor chain; <code>SC_CAST(obj, Class)</code> returns the pointer or NULL if the type check fails.</li>
+  <li><strong>Lifecycle integration</strong> — <code>SC_OBJ_NEW(Class)</code> allocates via <code>SC_ALLOC</code>, calls the constructor chain parent-first; <code>sc_rc_release</code> calls destructor child-first then frees. Ties into the already-planned <code>sc_rc.h</code>.</li>
+</ul>
+<p>
+This is a <em>lightweight compile-time</em> object system — class graphs are resolved at compile
+time, not registered at runtime. Compared to GObject: far less boilerplate, no
+<code>GType</code> IDs, no dynamic type registry, no cross-language interoperability overhead
+(which is the main reason GObject is complex).
+</p>
+<div class="inv-verdict">
+  &#10003; <strong>Verdict: Build sc_obj.h.</strong> Single inheritance, compile-time class descriptors, SC_ISA/SC_CAST type safety. Sits above sc_iface.h + sc_rc.h. Does not replicate GObject's complexity. Multiple inheritance is deliberately excluded — it adds little value and significant confusion in C.
+</div>
+<div class="inv-warn">
+  &#9888; <strong>Limitation:</strong> virtual function tables in C mean every virtual call is an indirect branch — the compiler cannot inline, devirtualise, or optimise them. For hot paths (e.g. a paint loop rendering thousands of widgets per frame), ensure the hot code is non-virtual and only the dispatch decisions use vtables.
+</div>
+</div>
+
+<!-- ─── Question 2 ─────────────────────────────────────────── -->
+<div class="investigation">
+<h3>Question 2 — Smalltalk-style messaging</h3>
+<div class="question">Would a messaging system like Smalltalk be better?</div>
+
+<p>
+<strong>Short answer: Smalltalk messaging is actually two different things — and SaferCode already covers one of them.</strong>
+</p>
+<p>
+In Smalltalk, <em>everything</em> is a message send. But this conflates two semantically
+distinct operations. The first is synchronous method dispatch: <code>[button draw]</code>
+is functionally identical to a vtable call — a compile-time-known selector resolved
+via the class's method dictionary. SaferCode's <code>sc_iface.h</code> already handles
+this more efficiently, using function pointers instead of string-keyed hash lookups.
+</p>
+<p>
+The second, more interesting part is Smalltalk's <em>doesNotUnderstand</em> and
+late-bound dynamic dispatch — sending a message to an object at runtime without
+knowing at compile time whether it can handle it. This enables proxies, transparent
+logging, deferred queuing, and cross-thread dispatch. <em>This</em> is what the
+vtable model cannot express, and it is genuinely useful for GUIs.
+</p>
+<p>
+A lightweight <code>sc_msg.h</code> covers it with integer-keyed message IDs
+(no string hashing overhead) and a per-object handler table. The key distinction
+from <code>sc_signal.h</code>: signals are typed compile-time events with a fixed
+signature; messages are runtime-dispatched by ID with a generic payload, sent
+without the sender knowing the receiver's type.
+</p>
+<div class="inv-verdict">
+  &#10003; <strong>Verdict: sc_signal.h + sc_msg.h together deliver what Smalltalk messaging provides.</strong> sc_signal.h handles typed compile-time events ("ButtonClicked with x,y"). sc_msg.h handles dynamic late-binding ("serialize yourself", "handle this command"). A pure Smalltalk-style system is not recommended — it would require a string-keyed hash dispatch per call and discard all type safety, trading C's greatest advantage for Smalltalk's greatest weakness.
+</div>
+<div class="inv-warn">
+  &#9888; <strong>Concurrency note:</strong> the full actor-model interpretation of Smalltalk messaging (mailboxes, asynchronous delivery, isolated state) is a valid pattern in C (see libactor, QP/HSM), but it requires a thread per actor or a cooperative scheduler. This is significantly heavier than what a GUI widget system needs. Defer until sc_thread.h is stable; then consider a lightweight coroutine or event-loop scheduler on top.
+</div>
+</div>
+
+<!-- ─── Question 3 ─────────────────────────────────────────── -->
+<div class="investigation">
+<h3>Question 3 — Component-Object system</h3>
+<div class="question">Does the component-object system fit in the project?</div>
+
+<p>
+<strong>Short answer: yes — but neither COM nor ECS. Component Attachment is the right model.</strong>
+</p>
+<p>
+<strong>COM (Component Object Model)</strong> is LGPL and requires a runtime registry,
+<code>QueryInterface</code> with HRESULTs, reference counting protocols, and
+GUIDs. It is designed for cross-process and cross-language binary interoperability —
+far more infrastructure than a C safety library needs.
+</p>
+<p>
+<strong>ECS (Entity-Component-System)</strong> is the game-engine model: entities are
+plain integers, components are contiguous arrays of typed data, systems iterate over
+all entities that own a given set of components. ECS is excellent for performance
+when you have thousands of similar entities (particles, projectiles, tiles) but it is
+the wrong abstraction for GUI widgets, which are few, heterogeneous, hierarchical,
+and need parent–child relationships. An ECS widget tree would be extremely awkward.
+</p>
+<p>
+The correct model is <strong>Component Attachment</strong> — as used by Unity's
+<code>GetComponent</code> API (not Unity's DOTS/ECS). Each <code>sc_obj</code> has a small
+hash table of attached components, keyed by type ID. This solves the
+<em>orthogonal capability problem</em> without requiring it to be in the inheritance chain:
+a Button widget can have a Tooltip component, an Animation component, and an
+Accessibility component attached at runtime, none of which appear in Button's class
+definition or vtable.
+</p>
+<div class="inv-verdict">
+  &#10003; <strong>Verdict: Build sc_comp.h — lightweight component attachment.</strong> Each sc_obj embeds a small flat array (default 8 slots) of {type_id, component_ptr} pairs. SC_ADD_COMPONENT(obj, T, ptr), SC_GET_COMPONENT(obj, T) → pointer or NULL, SC_REMOVE_COMPONENT(obj, T). Overflow grows via SC_ALLOC. Type IDs are generated by a SC_COMPONENT_TYPE(T) macro using __COUNTER__ or a per-type static variable address as the ID. This is not ECS, not COM — it is optional capability attachment.
+</div>
+</div>
+
+<!-- ─── Recommended stack ──────────────────────────────────── -->
+<h2>Recommended Object System Stack</h2>
+
+<p>All five layers fit together without overlap. Each solves a distinct problem:</p>
+
+<div class="stack-diagram">
+<div style="color:#94a3b8;font-size:0.85em;margin-bottom:8px;">Consumer (GUI widgets, application objects)</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+  <span class="layer" style="background:#162032;border-color:#c084fc;color:#c084fc;">sc_obj.h — identity, hierarchy, SC_ISA, SC_CAST</span>
+  <span class="layer" style="background:#162032;border-color:#6d28d9;color:#a78bfa;">sc_comp.h — optional runtime capability attachment</span>
+</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+  <span class="layer">sc_iface.h — vtable contracts ("can do X")</span>
+  <span class="layer">sc_signal.h — typed compile-time events</span>
+  <span class="layer">sc_msg.h — dynamic runtime messages</span>
+</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;">
+  <span class="layer">sc_rc.h — ref-counted ownership</span>
+  <span class="layer">sc_pool.h — object allocation</span>
+  <span class="layer">sc_raii.h — SC_ALLOC / SC_FREE</span>
+</div>
+</div>
+
+<table style="margin-top:16px;">
+<tr><th>Layer</th><th>Answers</th><th>Pattern</th></tr>
+<tr><td><code>sc_iface.h</code></td><td>"This object <em>can do</em> X"</td><td>Vtable / compile-time contract</td></tr>
+<tr><td><code>sc_obj.h</code></td><td>"This object <em>is a</em> Button"</td><td>Class descriptor, single inheritance</td></tr>
+<tr><td><code>sc_signal.h</code></td><td>"ButtonClicked <em>happened</em>"</td><td>Typed one-to-many event</td></tr>
+<tr><td><code>sc_msg.h</code></td><td>"<em>Handle</em> this command dynamically"</td><td>Integer-keyed late dispatch + queue</td></tr>
+<tr><td><code>sc_comp.h</code></td><td>"This object <em>also has</em> a Tooltip"</td><td>Runtime capability attachment</td></tr>
+</table>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="roadmap">
+<h1>Future Roadmap</h1>
+
+<p>
+<span class="status-planned">&#10003; Planned</span> &nbsp;
+<span class="status-draft">&#128221; Draft</span> &nbsp;
+<span class="status-deferred">&#9208; Deferred</span> &nbsp;
+<span class="status-discuss">&#128172; Discussing</span> &nbsp;
+<span class="status-wrap">&#8645; Wrap OSS</span> &nbsp;
+<span class="status-scope">&#9888; Companion lib</span>
+</p>
+
+<!-- ─── Safety Primitives ─────────────────────────────────── -->
+<div class="rg">
+<div class="rg-title">Safety Primitives</div>
+<div class="roadmap-grid">
+
+<div class="roadmap-card">
+  <h4>sc_access.h — GETS / GETM / WRITES / WRITEM</h4>
+  <p>Bounds-checked (<code>S</code>) and modulo-wrapping (<code>M</code>) array access macros. Zero cost in release mode.</p>
+  <div class="dn">
+    <b>Design</b>
+    <code>GETS(arr,i,len)</code> — returns <code>arr[i]</code> if <code>i &lt; len</code>, else triggers <code>SC_PANIC</code>.<br>
+    <code>GETM(arr,i,len)</code> — returns <code>arr[i % len]</code>; always valid. Good for ring buffers.<br>
+    <code>WRITES</code> / <code>WRITEM</code> — same duality for assignments.<br>
+    When both <code>i</code> and <code>len</code> are compile-time constants, <code>__builtin_constant_p</code> promotes the check to a <code>static_assert</code> or eliminates it.
+  </div>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_rc.h — Smart pointers / reference counting</h4>
+  <p>Intrusive reference-counted ownership. Hidden header before user data; thread-safe via <code>_Atomic</code>. Integrates with sc_obj.h lifecycle.</p>
+  <div class="dn">
+    <b>Design</b>
+    <code>{ _Atomic int32_t refcount; void (*destructor)(void*); }</code> prepended in one <code>SC_ALLOC</code> call.<br>
+    <code>SC_RC_NEW(T)</code> / <code>sc_rc_retain(ptr)</code> / <code>sc_rc_release(ptr)</code>.
+  </div>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_sentinel.h — Configurable size thresholds + enhancements</h4>
+  <p><code>SC_SENTINEL_MIN_BYTES</code> / <code>SC_SENTINEL_MAX_BYTES</code> to skip guards on tiny or huge allocations. Also: stack trace on corruption, mprotect guard pages, atexit leak report.</p>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_memviz.h — Memory layout visualisation</h4>
+  <p>Ring-buffer event log of alloc/free events. CSV export first, HTML+SVG timeline as a later pass.</p>
+  <span class="status-draft">&#128221; Draft</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_panic.h — Configurable fatal handler</h4>
+  <p>User-set callback replacing <code>abort()</code> in SAFE_NEW, sentinel corruption, and GETS violations.</p>
+  <span class="status-draft">&#128221; Draft</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_optional.h — Nullable checked types</h4>
+  <p><code>SC_OPTIONAL(T)</code> tagged union with <code>sc_some(val)</code> / <code>sc_none()</code>.</p>
+  <span class="status-draft">&#128221; Draft</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_reftracker — Weak references</h4>
+  <p>Weak list queryable for liveness without blocking nullification.</p>
+  <span class="status-deferred">&#9208; Deferred</span>
+</div>
+
+</div>
+</div>
+
+<!-- ─── Object System ─────────────────────────────────────── -->
+<div class="rg">
+<div class="rg-title">Object System</div>
+<div class="roadmap-grid">
+
+<div class="roadmap-card">
+  <h4>sc_iface.h — Macro-based vtable interfaces</h4>
+  <p>Type-safe vtable dispatch via macros. Zero runtime overhead, single dispatch, no allocation. The foundational contract layer for the object system.</p>
+  <div class="dn">
+    <b>API sketch</b>
+    <code>SC_INTERFACE(Name, ...fn_ptrs...)</code> → declares <code>SC_Iface_Name</code>.<br>
+    <code>SC_IMPLEMENT(Name, Type, ...)</code> → <code>static const SC_Iface_Name SC_Impl_Name_Type</code>.<br>
+    <code>SC_CALL(vtbl, method, ...args)</code> — NULL-check in debug mode.
+  </div>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_obj.h — Lightweight class system</h4>
+  <p>Adds class identity, single inheritance, constructor/destructor chaining, and safe downcasting to the vtable layer. Inspired by GObject's model but without the runtime type registry or cross-language overhead.</p>
+  <div class="dn">
+    <b>Design</b>
+    <code>SC_CLASS(Name, Parent, ...ifaces...)</code> — declares a class descriptor <code>static const SC_ClassDesc SC_Class_Name</code>.<br>
+    Inheritance via struct embedding: first field of every object is its parent struct — C guarantees pointer aliasability.<br>
+    <code>SC_OBJ_NEW(Class)</code> — <code>SC_ALLOC</code> + constructor chain (parent-first).<br>
+    <code>SC_ISA(obj, Class)</code> — walks descriptor chain; O(depth), typically O(3–5).<br>
+    <code>SC_CAST(obj, Class)</code> — returns pointer or NULL on type mismatch.<br>
+    Destructor called child-first by <code>sc_rc_release</code>.<br>
+    <b>Compared to GObject:</b> no runtime type IDs, no GType registration, no language binding hooks — compile-time class graph only.
+  </div>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_signal.h — Signal / slot event system</h4>
+  <p>Typed one-to-many compile-time events. Fixed-size slot array (default 8). Runtime connect/disconnect with userdata.</p>
+  <div class="dn">
+    <b>API sketch</b>
+    <code>SC_SIGNAL_DEFINE(Name, ...params...)</code>; <code>sc_signal_connect</code>; <code>sc_signal_disconnect</code>; <code>SC_SIGNAL_EMIT</code>; <code>SC_SIGNAL_EMIT_SAFE</code> (snapshot before iterating).
+  </div>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_msg.h — Dynamic message dispatch</h4>
+  <p>Integer-keyed runtime message dispatch + optional queuing. Covers the Smalltalk <em>doesNotUnderstand</em> / late-binding use case without string hashing overhead.</p>
+  <div class="dn">
+    <b>Design</b>
+    Messages identified by <code>uint32_t</code> IDs generated via <code>SC_MSG_ID(Name)</code> (macro expanding to a unique constant).<br>
+    Each object class registers handlers: <code>SC_MSG_HANDLER(Class, MsgId, fn)</code>.<br>
+    <code>sc_msg_send(obj, msg_id, payload, size)</code> — synchronous dispatch; falls through to <code>doesNotUnderstand</code> handler if unhandled.<br>
+    <code>sc_msg_post(queue, obj, msg_id, payload, size)</code> — enqueues into a <code>sc_ringbuf</code> for deferred dispatch (cross-thread or event-loop driven).<br>
+    <b>Difference from sc_signal.h:</b> signals are typed and compile-time; messages are runtime-dispatched by ID with a generic void* payload. Use signals for known typed events; use messages for dynamic/late-bound commands.
+  </div>
+  <span class="status-draft">&#128221; Draft</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_comp.h — Component attachment</h4>
+  <p>Attaches typed optional capabilities to any <code>sc_obj</code> at runtime — without modifying the class definition or inheritance chain. Solves the orthogonal-feature problem for GUIs.</p>
+  <div class="dn">
+    <b>Design</b>
+    Each <code>sc_obj</code> embeds a flat array of <code>{ type_id, void *component }</code> pairs (default 8 slots inline; overflows to <code>SC_ALLOC</code>).<br>
+    Type IDs: <code>SC_COMPONENT_TYPE(T)</code> → takes the address of a per-type <code>static char _sc_typeid_T</code> as a unique pointer-sized ID. Zero registration needed.<br>
+    <code>SC_ADD_COMPONENT(obj, T, ptr)</code> / <code>SC_GET_COMPONENT(obj, T)</code> → <code>T*</code> or NULL / <code>SC_REMOVE_COMPONENT(obj, T)</code>.<br>
+    <b>This is NOT ECS and NOT COM.</b> ECS optimises for thousands of homogeneous entities in contiguous arrays — wrong for GUI. COM requires a runtime registry and GUIDs — too heavy. This is Unity-style <code>GetComponent</code>: optional capability per object instance.
+  </div>
+  <span class="status-draft">&#128221; Draft</span>
+</div>
+
+</div>
+</div>
+
+<!-- ─── Memory Allocators ─────────────────────────────────── -->
+<div class="rg">
+<div class="rg-title">Memory Allocators</div>
+<div class="roadmap-grid">
+
+<div class="roadmap-card">
+  <h4>sc_pool.h — Fixed-size object pool</h4>
+  <p>Pre-allocates a slab of N identically-sized objects. O(1) alloc/free via embedded free-list. No comparable MIT C alternative exists.</p>
+  <div class="dn">
+    <b>Design</b>
+    Free-list trick: free slots embed a <code>void*</code> next-pointer in first bytes. One <code>SC_ALLOC</code> for the slab. Backing modes: heap / arena / fixed buffer. <code>SC_POOL_ALLOW_GROW</code> for chained slabs (off by default). <code>SC_POOL_THREAD_SAFE</code> optional. <code>AUTO_POOL</code> RAII macro.
+  </div>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card wrap">
+  <h4>sc_vec.h / sc_map.h — Wrap stb_ds.h</h4>
+  <p>Redirect <code>STBDS_REALLOC/STBDS_FREE</code> to <code>SC_ALLOC/SC_REALLOC</code> and expose SaferCode-prefixed type-safe wrappers.</p>
+  <div class="alt">&#8645; <a href="https://github.com/nothings/stb/blob/master/stb_ds.h">nothings/stb_ds.h</a> — public domain / MIT</div>
+  <span class="status-wrap">&#8645; Wrap OSS</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_ringbuf.h — Lock-free ring buffer</h4>
+  <p>SPSC lock-free queue + mutex-protected multi-producer variant. Also used by sc_msg.h for deferred message queuing.</p>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card discuss">
+  <h4>sc_alloc_ctx.h — General allocator context</h4>
+  <p>Unified <code>sc_allocator_t</code>: same call site can target heap, arena, or pool transparently.</p>
+  <div class="dn">
+    <b>Options</b> A (thread-local implicit), B (explicit parameter), C (embedded per-object). Recommendation: implement B, offer A as sugar.
+    <div class="verdict">Resolve before implementing new containers.</div>
+  </div>
+  <span class="status-discuss">&#128172; Discussing</span>
+</div>
+
+</div>
+</div>
+
+<!-- ─── Concurrency ──────────────────────────────────────── -->
+<div class="rg">
+<div class="rg-title">Concurrency</div>
+<div class="roadmap-grid">
+
+<div class="roadmap-card wrap">
+  <h4>sc_thread.h — Wrap tinycthread + backoff strategies</h4>
+  <p>C11 thread API portably. SaferCode adds <code>sc_mutex_config_t</code> backoff modes on top. Also used internally by sc_msg.h queued dispatch.</p>
+  <div class="alt">&#8645; <a href="https://github.com/tinycthread/tinycthread">tinycthread</a> — zlib (≈ MIT)</div>
+  <span class="status-wrap">&#8645; Wrap OSS</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_raii.h — MSVC defer (merge, not new header)</h4>
+  <p>Add <code>#ifdef _MSC_VER / __try/__finally</code> block to existing sc_raii.h. No new header needed.</p>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+</div>
+</div>
+
+<!-- ─── I/O & Files ──────────────────────────────────────── -->
+<div class="rg">
+<div class="rg-title">I/O &amp; Files</div>
+<div class="roadmap-grid">
+
+<div class="roadmap-card">
+  <h4>sc_memfile.h — Memory-mapped file</h4>
+  <p><code>mmap</code> / <code>MapViewOfFile</code> wrapper. Zero-copy arena over mapped file via <code>sc_arena_init_fixed</code>. Name chosen over <code>sc_memopen</code> to avoid collision with the C standard's <code>fmemopen()</code>.</p>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card wrap">
+  <h4>sc_string UTF-8 — Wrap utf8.h</h4>
+  <p><code>SC_String*</code> wrappers over sheredom/utf8.h for codepoint operations.</p>
+  <div class="alt">&#8645; <a href="https://github.com/sheredom/utf8.h">sheredom/utf8.h</a> — Unlicense (public domain)</div>
+  <span class="status-wrap">&#8645; Wrap OSS</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>sc_log enhancements</h4>
+  <p>Async logging, rotation, syslog, JSON output. sc_log.h already exceeds rxi/log.c in capability; keep building.</p>
+  <span class="status-draft">&#128221; Draft</span>
+</div>
+
+</div>
+</div>
+
+<!-- ─── Types (Companion Library) ────────────────────────── -->
+<div class="rg">
+<div class="rg-title">Types &amp; Annotations — sc_types Companion Library</div>
+<div class="roadmap-grid">
+
+<div class="roadmap-card scope">
+  <h4>&#9888; sc_money.h — Fixed-point money type</h4>
+  <p>Integer-based fixed-point arithmetic with overflow detection and configurable rounding. No MIT C alternative exists. Recommended as a <strong>sc_types</strong> companion library.</p>
+  <span class="status-scope">&#9888; Companion library</span>
+</div>
+
+<div class="roadmap-card scope">
+  <h4>&#9888; sc_units.h — Measurement unit annotations</h4>
+  <p>Opaque-struct compile-time unit safety. High ergonomic cost in C (<code>.value</code> extraction everywhere). Recommended as <strong>sc_types</strong> companion library.</p>
+  <span class="status-scope">&#9888; Companion library</span>
+</div>
+
+</div>
+</div>
+
+<!-- ─── Architecture ─────────────────────────────────────── -->
+<div class="rg">
+<div class="rg-title">Architecture</div>
+<div class="roadmap-grid">
+
+<div class="roadmap-card">
+  <h4>CMake / pkg-config install</h4>
+  <p><code>safercode.pc</code> + install target for <code>find_package(safercode)</code>.</p>
+  <span class="status-planned">&#10003; Planned</span>
+</div>
+
+<div class="roadmap-card">
+  <h4>Doxygen + GitHub Pages</h4>
+  <p>CI deploy of browsable API reference from the already-rich header comments.</p>
+  <span class="status-draft">&#128221; Draft</span>
+</div>
+
+</div>
+</div>
+
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="sc_version">
+<h1>sc_version.h — Version Tags</h1>
+
+<p>Centralised versioning for the library and all its headers. Consumers pin minimum versions at compile time; sc_checker validates consistency.</p>
+
+<h2>Library-wide version</h2>
+<pre><code>// sc_version.h
+#define SC_VERSION_MAJOR  1
+#define SC_VERSION_MINOR  1
+#define SC_VERSION_PATCH  0
+
+// Packs maj.min.pat into a comparable integer: 1.2.3 → 1002003
+#define SC_MAKE_VERSION(maj, min, pat) \
+    ((uint32_t)((maj)*1000000u + (min)*1000u + (pat)))
+
+#define SC_VERSION \
+    SC_MAKE_VERSION(SC_VERSION_MAJOR, SC_VERSION_MINOR, SC_VERSION_PATCH)
+</code></pre>
+
+<h2>Per-header annotation</h2>
+<pre><code>// Near the top of sc_raii.h:
+// @sc_version 1.4.0         &lt;-- machine-readable tag for sc_checker
+#include "sc_version.h"
+#define SC_RAII_VERSION_MAJOR  1
+#define SC_RAII_VERSION_MINOR  4
+#define SC_RAII_VERSION_PATCH  0
+#define SC_RAII_VERSION  SC_MAKE_VERSION(1, 4, 0)
+</code></pre>
+
+<h2>Consumer version pinning</h2>
+<pre><code>#include "sc_raii.h"
+SC_REQUIRE_VERSION(SC_RAII, 1, 4, 0);
+// Expands to:
+// static_assert(SC_RAII_VERSION >= SC_MAKE_VERSION(1,4,0), "...");
+</code></pre>
+
+<h2>API</h2>
+<div class="module">
+<pre><code>SC_MAKE_VERSION(maj, min, pat)             // uint32_t comparable integer
+SC_VERSION                                 // library version
+SC_REQUIRE_VERSION(HEADER, maj, min, pat)  // static_assert minimum
+/* String formatting helper is not currently part of the public API */
+</code></pre>
+</div>
+
+<div class="note">
+<strong>C modules:</strong> C23 has no module system; C26 proposals are active but not ratified. <code>SC_REQUIRE_VERSION</code> uses <code>static_assert</code> — zero runtime cost, all C11+ toolchains, migrates trivially to module import constraints when they arrive.
+</div>
+</div>
+
+<hr>
+
+<!-- ================================================================== -->
+<div class="section" id="sc_checker">
+<h1>sc_checker — Static Analysis Tool</h1>
+
+<p><strong>sc_checker</strong> (formerly CChecker) enforces SaferCode idioms, detects C pitfalls, and validates version tags.</p>
+
+<h2>Tier 1 — Regex-based (fast, zero dependencies)</h2>
+<ul>
+    <li>Double semicolon auto-fix (<code>--fix</code> with <code>.orig</code> backup)</li>
+    <li>TODO / FIXME / HACK extractor, grouped by file</li>
+    <li>Header guard checker</li>
+    <li><code>log_init</code> without <code>log_close</code> per TU</li>
+    <li>Per-file severity summary table</li>
+    <li>Macro expansion depth warning (default N=3)</li>
+    <li>Unused <code>#define</code> detector</li>
+    <li>SARIF / JSON output</li>
+    <li><strong>Version tag presence</strong> — every <code>.h</code> must have <code>// @sc_version x.y.z</code> and matching macros</li>
+    <li><strong>Version consistency</strong> — annotation, <code>_MAJOR/_MINOR/_PATCH</code> macros, and <code>SC_MAKE_VERSION()</code> must all agree</li>
+</ul>
+
+<h2>Tier 2 — Basic AST</h2>
+<ul>
+    <li><code>sc_raii.h</code> compliance — raw <code>malloc</code>/<code>fopen</code> not wrapped</li>
+    <li>Unchecked <code>NEW()</code> / <code>NEW_ARRAY()</code> return values</li>
+    <li><code>sc_reftracker_add</code>/<code>sc_reftracker_remove</code> balance per function</li>
+    <li>Function length checker</li>
+    <li><code>SC_String</code> vs <code>char*</code> signature inconsistency</li>
+    <li>Include graph (Graphviz DOT)</li>
+    <li>Mixed unit-type arithmetic (when sc_units.h companion is in use)</li>
+    <li>Unsafe array access — patterns that should use <code>GETS</code>/<code>WRITES</code></li>
+    <li><strong><code>SC_REQUIRE_VERSION</code> validation</strong> — reads installed header, checks it satisfies the pinned requirement</li>
+    <li><strong>Version bump advisor</strong> — new symbols added without MINOR bump, or symbols removed without MAJOR bump</li>
+</ul>
+
+<h2>Tier 3 — Call graph / libclang</h2>
+<ul>
+    <li>Recursion &amp; circular call detection — Tarjan SCC (RecursionChecker)</li>
+    <li>Circular <code>#include</code> detection with break-point suggestions</li>
+    <li><strong>ABI compatibility check</strong> — struct layout diff between two header versions; reports size/offset changes without a MAJOR bump</li>
+</ul>
+</div>
+
+</body>
+</html>
