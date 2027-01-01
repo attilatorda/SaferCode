@@ -21,6 +21,7 @@ C on top of `malloc`, `calloc`, `realloc` and `free`, with no dependencies.
 | [Strings and text](Strings) | `sc_string.h`, `sc_view.h`, `sc_string_builder.h`, `sc_utf8.h` |
 | [Containers and shared objects](Containers) | `sc_vec.h`, `sc_map.h`, `sc_pool.h`, `sc_rc.h`, `sc_optional.h`, `sc_access.h` |
 | [Automatic clean-up](Automatic-Cleanup) | `sc_raii.h` |
+| [Objects](Objects) | `sc_iface.h`, `sc_obj.h`, `sc_signal.h`, `sc_msg.h`, `sc_comp.h` |
 | [Threads](Threads) | `sc_thread.h`, `sc_ringbuf.h` |
 | [Finding memory errors](Finding-Memory-Errors) | `sc_sentinel.h`, `sc_memviz.h`, `sc_panic.h`, `sc_reftracker.h` |
 | [Files and binary data](Files) | `sc_memfile.h`, `sc_file.h`, `sc_reader.h` |

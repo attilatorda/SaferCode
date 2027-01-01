@@ -4,6 +4,22 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2027-01-01
+
+Objects: interfaces, classes, signals, messages and components.
+
+### Added
+- `sc_iface.h`: interfaces. Call a function without knowing the type behind it, with
+  arguments that the compiler checks. A missing function stops the program with a
+  message instead of calling `NULL`.
+- `sc_obj.h`: classes with single inheritance, constructors, destructors, inherited
+  interfaces, `SC_ISA` and `SC_CAST`. Objects are counted references.
+- `sc_signal.h`: typed signals without allocations. Listeners may connect and
+  disconnect while the signal is being emitted.
+- `sc_msg.h`: messages that an object may or may not understand, sent now or posted
+  to a queue for another thread.
+- `sc_comp.h`: components that are added to single objects.
+
 ## [1.2.0] - 2027-01-01
 
 Threads, UTF-8, a better log, and a picture of your memory.

@@ -77,6 +77,8 @@ SC_WITH_STACK(256) {
 | `std::ifstream` | files in memory, memory-mapped, saved crash-safely | `sc_memfile.h`, `sc_file.h` |
 | `.at()` | checked array access, bounds-checked binary reader | `sc_access.h`, `sc_reader.h` |
 | a debug heap | guard bytes, guard pages, double-free and leak reports | `sc_sentinel.h` |
+| virtual functions, inheritance, `dynamic_cast` | interfaces, classes, safe casts, components | `sc_iface.h`, `sc_obj.h`, `sc_comp.h` |
+| a list of callbacks | signals that listeners can leave at any time, messages that can wait | `sc_signal.h`, `sc_msg.h` |
 | `std::thread`, `std::mutex` | threads, locks that notice misuse, queues | `sc_thread.h`, `sc_ringbuf.h` |
 | | characters instead of bytes: UTF-8 | `sc_utf8.h` |
 | | logging to console, file, network and syslog; JSON, rotation, in the background | `sc_log.h` |
@@ -119,7 +121,7 @@ Copy the [`include/`](include) folder into your project, or use CMake:
 include(FetchContent)
 FetchContent_Declare(SaferCode
     GIT_REPOSITORY https://github.com/attilatorda/SaferCode.git
-    GIT_TAG        v1.2.0)
+    GIT_TAG        v1.3.0)
 FetchContent_MakeAvailable(SaferCode)
 
 target_link_libraries(app PRIVATE SaferCode::safercode)

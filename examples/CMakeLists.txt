@@ -12,6 +12,7 @@ foreach(EXAMPLE
     11_containers
     12_threads
     13_memory_map
+    14_objects
 )
     sc_add_executable(example_${EXAMPLE} ${EXAMPLE}/main.c)
     sc_run_as_test(example.${EXAMPLE} example_${EXAMPLE})

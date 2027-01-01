@@ -24,6 +24,10 @@ What to use in C with SaferCode for the things you know from C++:
 | `std::thread`, `std::mutex`, `std::lock_guard` | `sc_thread_start`, `sc_mutex_t`, `SC_WITH_LOCK` |
 | `std::atomic<int>`, `std::call_once` | `sc_atomic_t`, `sc_once` |
 | a concurrent queue | `sc_queue_t`, or `sc_ringbuf_t` without a lock |
+| virtual functions, abstract classes | `SC_INTERFACE`, `SC_IMPLEMENT`, `SC_CALL` |
+| `class button : public widget` | `SC_EXTENDS(widget);` and `SC_CLASS(button, widget)` |
+| `dynamic_cast`, `typeid` | `SC_CAST`, `SC_ISA`, `sc_obj_class_name` |
+| a list of `std::function` callbacks | `SC_SIGNAL_DEFINE`, `SC_SIGNAL_EMIT` |
 | exceptions | return values that you check, and `SC_PANIC` for what must not happen |
 
 ## Two habits to change

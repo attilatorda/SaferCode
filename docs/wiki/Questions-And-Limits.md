@@ -11,9 +11,10 @@ sanitizers. SaferCode needs C11.
 - `ALLOC` and `FREE` are, like `malloc`. Each thread has its own scopes.
 - The sentinel, the logger and `sc_queue_t` are. `sc_ringbuf_t` is for one thread that
   writes and one that reads.
-- An arena, a container, a string, a builder or a memory file belongs to one thread
+- An arena, a container, a string, a builder, a signal or a memory file belongs to one thread
   at a time. `SC_POOL_THREAD_SAFE` gives every pool a lock.
-- Counting the owners of an object (`sc_rc.h`) is.
+- Counting the owners of an object (`sc_rc.h`) is, and posting a message to its queue
+  (`sc_msg.h`).
 - A reference tracker is, if you define `SC_REF_THREAD_SAFE` for the whole program.
 
 ## What is different with MSVC?
