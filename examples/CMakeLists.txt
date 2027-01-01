@@ -1,5 +1,3 @@
-cmake_minimum_required(VERSION 3.16)
-
 foreach(EXAMPLE
     01_hello_arena
     02_string_builder
@@ -11,6 +9,6 @@ foreach(EXAMPLE
     08_word_wrapper
     09_csv_to_json
 )
-    add_executable(${EXAMPLE} ${EXAMPLE}/main.c)
-    target_include_directories(${EXAMPLE} PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    add_executable(example_${EXAMPLE} ${EXAMPLE}/main.c)
+    target_link_libraries(example_${EXAMPLE} PRIVATE safercode)
 endforeach()
