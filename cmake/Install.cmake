@@ -4,11 +4,11 @@ include(CMakePackageConfigHelpers)
 
 set(_cmake_dir "${CMAKE_INSTALL_DATADIR}/cmake/SaferCode")
 
-install(DIRECTORY include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/safercode"
+install(DIRECTORY include/ companion/include/ DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/safercode"
     FILES_MATCHING PATTERN "*.h")
 install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/safercode")
 
-install(TARGETS safercode EXPORT SaferCodeTargets)
+install(TARGETS safercode safercode_types EXPORT SaferCodeTargets)
 install(EXPORT SaferCodeTargets NAMESPACE SaferCode:: DESTINATION "${_cmake_dir}")
 configure_package_config_file(cmake/SaferCodeConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/SaferCodeConfig.cmake"

@@ -9,6 +9,7 @@
 #include "sc_map.h"
 #include "sc_memfile.h"
 #include "sc_memviz.h"
+#include "sc_money.h"
 #include "sc_msg.h"
 #include "sc_obj.h"
 #include "sc_optional.h"
@@ -26,6 +27,7 @@
 #include "sc_string_builder.h"
 #include "sc_sync.h"
 #include "sc_thread.h"
+#include "sc_units.h"
 #include "sc_utf8.h"
 #include "sc_vec.h"
 #include "sc_version.h"
@@ -43,6 +45,7 @@ SC_REQUIRE_VERSION(SC_LOG, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_MAP, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_MEMFILE, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_MEMVIZ, 1, 2, 0);
+SC_REQUIRE_VERSION(SC_MONEY, 2, 0, 0);
 SC_REQUIRE_VERSION(SC_MSG, 1, 3, 0);
 SC_REQUIRE_VERSION(SC_OBJ, 1, 3, 0);
 SC_REQUIRE_VERSION(SC_OPTIONAL, 1, 1, 0);
@@ -60,6 +63,7 @@ SC_REQUIRE_VERSION(SC_STRING, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_STRING_BUILDER, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_SYNC, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_THREAD, 1, 2, 0);
+SC_REQUIRE_VERSION(SC_UNITS, 2, 0, 0);
 SC_REQUIRE_VERSION(SC_UTF8, 1, 2, 0);
 SC_REQUIRE_VERSION(SC_VEC, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_VIEW, 0, 12, 0);

@@ -80,6 +80,7 @@ SC_WITH_STACK(256) {
 | virtual functions, inheritance, `dynamic_cast` | interfaces, classes, safe casts, components | `sc_iface.h`, `sc_obj.h`, `sc_comp.h` |
 | a list of callbacks | signals that listeners can leave at any time, messages that can wait | `sc_signal.h`, `sc_msg.h` |
 | `std::thread`, `std::mutex` | threads, locks that notice misuse, queues | `sc_thread.h`, `sc_ringbuf.h` |
+| `std::chrono` and other types with a unit | units that cannot be mixed up, exact money | `sc_units.h`, `sc_money.h` in [`companion/`](companion/include) |
 | | characters instead of bytes: UTF-8 | `sc_utf8.h` |
 | | logging to console, file, network and syslog; JSON, rotation, in the background | `sc_log.h` |
 | | a picture of every allocation | `sc_memviz.h` |

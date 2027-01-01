@@ -10,6 +10,7 @@ foreach(_variant guarded plain)
     sc_add_executable(${_t} ${_suite_sources} test_children.c
         framework/sc_test.c framework/helper_tu.c)
     target_include_directories(${_t} PRIVATE framework)
+    target_link_libraries(${_t} PRIVATE SaferCode::types)
     target_compile_definitions(${_t} PRIVATE
         SC_EXPECTED_MAJOR=${PROJECT_VERSION_MAJOR}
         SC_EXPECTED_MINOR=${PROJECT_VERSION_MINOR}
@@ -35,7 +36,8 @@ add_test(NAME memviz COMMAND sc_test_memviz)
 
 # Every public header must compile when it is the first and only include, and
 # when it is included twice.
-file(GLOB _headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
+file(GLOB _headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h"
+     "${PROJECT_SOURCE_DIR}/companion/include/*.h")
 set(_header_sources)
 foreach(_header IN LISTS _headers)
     get_filename_component(_name "${_header}" NAME_WE)
@@ -45,13 +47,15 @@ foreach(_header IN LISTS _headers)
     list(APPEND _header_sources "${_source}")
 endforeach()
 sc_add_executable(sc_test_headers headers_main.c ${_header_sources})
+target_link_libraries(sc_test_headers PRIVATE SaferCode::types)
 # Strict C11 (-std=c11 rather than gnu11) hides POSIX functions.
 set_target_properties(sc_test_headers PROPERTIES C_EXTENSIONS OFF)
 
 # Mistakes that must not compile. With MSVC, the compiler only works outside of the
 # build if its environment is set up, so leave it out.
 if(NOT CMAKE_C_COMPILER_ID STREQUAL "MSVC")
-    set(_compile ${CMAKE_C_COMPILER} -std=c11 -fsyntax-only "-I${PROJECT_SOURCE_DIR}/include")
+    set(_compile ${CMAKE_C_COMPILER} -std=c11 -fsyntax-only "-I${PROJECT_SOURCE_DIR}/include"
+        "-I${PROJECT_SOURCE_DIR}/companion/include")
     if(CMAKE_OSX_SYSROOT)
         list(APPEND _compile -isysroot "${CMAKE_OSX_SYSROOT}")
     endif()
@@ -60,6 +64,8 @@ if(NOT CMAKE_C_COMPILER_ID STREQUAL "MSVC")
     add_test(NAME misuse.wrong_parent COMMAND ${_compile} -DWRONG_PARENT)
     add_test(NAME misuse.parent_not_first COMMAND ${_compile} -DPARENT_NOT_FIRST)
     add_test(NAME misuse.newer_version COMMAND ${_compile} -DNEWER_VERSION)
+    add_test(NAME misuse.mixed_units COMMAND ${_compile} -DMIXED_UNITS)
+    set_tests_properties(misuse.mixed_units PROPERTIES PASS_REGULAR_EXPRESSION "error: .*(seconds|incompatible)")
     set_tests_properties(misuse.wrong_parent PROPERTIES PASS_REGULAR_EXPRESSION "dog must begin with")
     set_tests_properties(misuse.parent_not_first PROPERTIES PASS_REGULAR_EXPRESSION "cat must begin with")
     set_tests_properties(misuse.newer_version PROPERTIES PASS_REGULAR_EXPRESSION "error: static")

@@ -8,6 +8,7 @@
 - [Automatic clean-up](Automatic-Cleanup)
 - [Objects](Objects)
 - [Threads](Threads)
+- [Money and units](Money-And-Units)
 - [Finding memory errors](Finding-Memory-Errors)
 - [Files and binary data](Files)
 - [Logging](Logging)

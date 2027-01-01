@@ -32,7 +32,8 @@ def main():
     parser.add_argument("--gcov", default="gcov")
     args = parser.parse_args()
 
-    include = (pathlib.Path(__file__).resolve().parent.parent / "include")
+    root = pathlib.Path(__file__).resolve().parent.parent
+    include = (root / "include", root / "companion" / "include")
     build = args.build.resolve()
     notes = sorted(build.rglob("*.gcno"))
     if not notes:
@@ -49,10 +50,10 @@ def main():
     with ThreadPoolExecutor() as pool:
         for reports in pool.map(lambda p: gcov(build, p, args.gcov), inputs):
             for report in reports:
-                root = pathlib.Path(report.get("current_working_directory", build))
+                folder = pathlib.Path(report.get("current_working_directory", build))
                 for file in report["files"]:
-                    path = (root / file["file"]).resolve()
-                    if path.parent != include:
+                    path = (folder / file["file"]).resolve()
+                    if path.parent not in include:
                         continue
                     for line in file["lines"]:
                         hits[path.name][line["line_number"]] += line["count"]

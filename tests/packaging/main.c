@@ -2,6 +2,7 @@
 
 #include "sc_arena.h"
 #include "sc_log.h"
+#include "sc_money.h"
 #include "sc_sentinel.h"
 #include "sc_version.h"
 #include "sc_view.h"
@@ -14,5 +15,5 @@ int main(void) {
         if (ok) puts(s);
     }
     sc_sentinel_check_all();
-    return ok ? 0 : 1;
+    return ok && sc_money_ok(sc_money_minor(1, SC_EUR)) ? 0 : 1;
 }

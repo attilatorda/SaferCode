@@ -8,7 +8,7 @@ PROJECT_NUMBER   = 1.3.0
 OUTPUT_DIRECTORY = build/docs
 HTML_OUTPUT      = api
 
-INPUT            = include
+INPUT            = include companion/include
 RECURSIVE        = NO
 FILTER_PATTERNS  = *.h="python docs/doxygen_filter.py"
 GENERATE_HTML    = YES

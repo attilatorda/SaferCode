@@ -89,6 +89,15 @@ elseif(WIN32)
     target_link_libraries(safercode INTERFACE ws2_32)
 endif()
 
+# The companion library: types for values that are easy to mix up, sc_money.h and
+# sc_units.h. Link to SaferCode::types, which brings SaferCode with it.
+add_library(safercode_types INTERFACE)
+add_library(SaferCode::types ALIAS safercode_types)
+set_target_properties(safercode_types PROPERTIES EXPORT_NAME types)
+target_include_directories(safercode_types INTERFACE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/companion/include>)
+target_link_libraries(safercode_types INTERFACE safercode)
+
 if(SAFERCODE_INSTALL)
     include(cmake/Install.cmake)
 endif()

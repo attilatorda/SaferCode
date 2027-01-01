@@ -21,13 +21,14 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+INCLUDE = [ROOT / "include", ROOT / "companion" / "include"]
 SNIPPET = re.compile(r"(?:<!-- needs: (?P<needs>.*?) -->\n)?```c\n(?P<code>.*?)```", re.S)
 WARNINGS = ["-Wall", "-Wextra", "-Werror", "-Wno-unused-variable", "-Wno-unused-but-set-variable"]
 
 
 def source_of(match):
     code = match["code"]
-    headers = sorted(p.name for p in (ROOT / "include").glob("*.h"))
+    headers = sorted(p.name for folder in INCLUDE for p in folder.glob("*.h"))
     prelude = "".join(f'#include "{name}"\n' for name in headers) + "#include <stdio.h>\n"
     prelude += (match["needs"] or "") + "\n"
     if "#include" in code:
@@ -39,7 +40,7 @@ def check(job):
     name, source, cc, folder = job
     file = pathlib.Path(folder) / (re.sub(r"\W", "_", name) + ".c")
     file.write_text(source, encoding="utf-8")
-    command = [cc, "-std=gnu11", *WARNINGS, f"-I{ROOT / 'include'}", "-D_CRT_SECURE_NO_WARNINGS"]
+    command = [cc, "-std=gnu11", *WARNINGS, *(f"-I{folder}" for folder in INCLUDE), "-D_CRT_SECURE_NO_WARNINGS"]
     if os.name == "nt":
         command.append("-D__USE_MINGW_ANSI_STDIO=1")
     if "main(" not in source:

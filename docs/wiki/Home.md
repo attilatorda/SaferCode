@@ -23,6 +23,7 @@ C on top of `malloc`, `calloc`, `realloc` and `free`, with no dependencies.
 | [Automatic clean-up](Automatic-Cleanup) | `sc_raii.h` |
 | [Objects](Objects) | `sc_iface.h`, `sc_obj.h`, `sc_signal.h`, `sc_msg.h`, `sc_comp.h` |
 | [Threads](Threads) | `sc_thread.h`, `sc_ringbuf.h` |
+| [Money and units](Money-And-Units) | `sc_money.h`, `sc_units.h` |
 | [Finding memory errors](Finding-Memory-Errors) | `sc_sentinel.h`, `sc_memviz.h`, `sc_panic.h`, `sc_reftracker.h` |
 | [Files and binary data](Files) | `sc_memfile.h`, `sc_file.h`, `sc_reader.h` |
 | [Logging](Logging) | `sc_log.h` |

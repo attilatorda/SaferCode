@@ -28,6 +28,7 @@ What to use in C with SaferCode for the things you know from C++:
 | `class button : public widget` | `SC_EXTENDS(widget);` and `SC_CLASS(button, widget)` |
 | `dynamic_cast`, `typeid` | `SC_CAST`, `SC_ISA`, `sc_obj_class_name` |
 | a list of `std::function` callbacks | `SC_SIGNAL_DEFINE`, `SC_SIGNAL_EMIT` |
+| `std::chrono` and other types with a unit | `SC_UNIT_DEFINE`, `SC_UNIT_CONVERT` |
 | exceptions | return values that you check, and `SC_PANIC` for what must not happen |
 
 ## Two habits to change

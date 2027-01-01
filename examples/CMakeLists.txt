@@ -13,8 +13,10 @@ foreach(EXAMPLE
     12_threads
     13_memory_map
     14_objects
+    15_money_and_units
 )
     sc_add_executable(example_${EXAMPLE} ${EXAMPLE}/main.c)
     sc_run_as_test(example.${EXAMPLE} example_${EXAMPLE})
 endforeach()
 target_compile_definitions(example_13_memory_map PRIVATE SC_MEMVIZ)
+target_link_libraries(example_15_money_and_units PRIVATE SaferCode::types)

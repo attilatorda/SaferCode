@@ -34,7 +34,7 @@ jobs:
             git show "$tag:CHANGELOG.md" | bash .github/notes.sh "$version" "$previous" > notes.md
             [ -s notes.md ] || { echo "No changelog section for $version"; exit 1; }
             git archive --format=zip --prefix="safercode-$version/" \
-              -o "safercode-$version-headers.zip" "$tag" include LICENSE
+              -o "safercode-$version-headers.zip" "$tag" include $(git ls-tree --name-only "$tag" companion) LICENSE
             latest=false; [ "$tag" = "$newest" ] && latest=true
             gh release create "$tag" "safercode-$version-headers.zip" --verify-tag \
               --title "SaferCode $version" --notes-file notes.md --latest=$latest
