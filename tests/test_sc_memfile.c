@@ -137,7 +137,7 @@ TEST(memfile_directory_is_not_an_empty_file) {
 }
 TEST(memfile_seek_and_sparse_write) {
     const char *path = "mf_seek.tmp";
-    char buf[16];
+    char buf[32];
     sc_memfile_t mf;
     remove(path);
     ASSERT_INT(SC_MEMFILE_OPEN_OK, sc_memfile_open(&mf, path, NULL, SC_MEMFILE_MEMORY_VOLATILE));
@@ -166,11 +166,11 @@ TEST(memfile_size_overflow) {
     ASSERT_INT(SC_MEMFILE_OPEN_OK,
                sc_memfile_open(&mf, "mf_overflow.tmp", NULL, SC_MEMFILE_MEMORY_VOLATILE));
     ASSERT_INT(8, sc_memfile_write("12345678", 1, 8, &mf));
-    volatile size_t huge = SIZE_MAX / 2 + 2;
+    volatile size_t huge = SIZE_MAX / 2 + 2, everything = SIZE_MAX;
     ASSERT_INT(0, sc_memfile_write(buf, huge, 2, &mf));     /* wraps to 2 */
     ASSERT_INT(8, sc_memfile_size(&mf));
     ASSERT_INT(0, sc_memfile_seek(&mf, 0, SEEK_SET));
-    ASSERT_INT(8, sc_memfile_read(buf, 1, SIZE_MAX, &mf));
+    ASSERT_INT(8, sc_memfile_read(buf, 1, everything, &mf));
     sc_memfile_discard(&mf);
     PASS();
 }
