@@ -1,9 +1,43 @@
-# Omnibus binary that runs all suites
-add_executable(test_all test_all.c)
-target_include_directories(test_all PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/framework)
-target_link_libraries(test_all PRIVATE safercode)
-target_compile_definitions(test_all PRIVATE
-    SC_EXPECTED_MAJOR=${PROJECT_VERSION_MAJOR}
-    SC_EXPECTED_MINOR=${PROJECT_VERSION_MINOR}
-    SC_EXPECTED_PATCH=${PROJECT_VERSION_PATCH})
-add_test(NAME all COMMAND test_all)
+# The same suites are built twice: with the sentinel allocator and on top of
+# plain malloc. CTest runs each suite as its own test, so they can run in
+# parallel (ctest -j).
+file(GLOB _suite_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_sc_*.c")
+file(STRINGS framework/suites.inc _suites REGEX "^SUITE")
+string(REGEX REPLACE "SUITE\\(([a-z_]+)\\)" "\\1" _suites "${_suites}")
+
+foreach(_variant guarded plain)
+    set(_t sc_tests_${_variant})
+    sc_add_executable(${_t} ${_suite_sources} test_children.c
+        framework/sc_test.c framework/helper_tu.c)
+    target_include_directories(${_t} PRIVATE framework)
+    target_compile_definitions(${_t} PRIVATE
+        SC_EXPECTED_MAJOR=${PROJECT_VERSION_MAJOR}
+        SC_EXPECTED_MINOR=${PROJECT_VERSION_MINOR}
+        SC_EXPECTED_PATCH=${PROJECT_VERSION_PATCH}
+        SC_SENTINEL_CHECK_INTERVAL_MS=20
+        SC_LOG_TIMEOUT_MS=400)
+    if(_variant STREQUAL "guarded")
+        target_compile_definitions(${_t} PRIVATE SC_TEST_GUARDED SC_REF_THREAD_SAFE)
+    endif()
+    set(_dir "${CMAKE_CURRENT_BINARY_DIR}/run_${_variant}")
+    file(MAKE_DIRECTORY "${_dir}")
+    foreach(_suite IN LISTS _suites)
+        add_test(NAME ${_variant}.${_suite} COMMAND ${_t} ${_suite} WORKING_DIRECTORY "${_dir}")
+    endforeach()
+endforeach()
+
+sc_add_executable(sc_test_no_grow test_no_grow.c)
+add_test(NAME no_grow COMMAND sc_test_no_grow)
+
+# Every public header must compile when it is the first and only include, and
+# when it is included twice.
+file(GLOB _headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
+set(_header_sources)
+foreach(_header IN LISTS _headers)
+    get_filename_component(_name "${_header}" NAME_WE)
+    set(_source "${CMAKE_CURRENT_BINARY_DIR}/headers/${_name}.c")
+    file(GENERATE OUTPUT "${_source}"
+         CONTENT "#include \"${_name}.h\"\n#include \"${_name}.h\"\nint sc_header_${_name}(void);\nint sc_header_${_name}(void) { return 0; }\n")
+    list(APPEND _header_sources "${_source}")
+endforeach()
+sc_add_executable(sc_test_headers headers_main.c ${_header_sources})

@@ -1,112 +1,256 @@
-#include "greatest.h"
+#include "sc_test.h"
 #include "sc_memfile.h"
+#ifdef _WIN32
+#  include <sys/stat.h>
+#endif
 
-#include <string.h>
-
-static const char *SC_MEMFILE_TEST_PATH = "sc_memfile_test_tmp.bin";
-
-static void sc_memfile_write_raw_file(const char *path, const char *content) {
-    FILE *f = fopen(path, "wb");
-    if (!f) return;
-    fwrite(content, 1, strlen(content), f);
-    fclose(f);
+static char text[256];
+static const char *content(const char *path) {
+    return sc_test_read_file(path, text, sizeof text) < 0 ? "(no file)" : text;
+}
+static int read_only(const char *path, int on) {
+#ifdef _WIN32
+    return _chmod(path, on ? _S_IREAD : _S_IREAD | _S_IWRITE);
+#else
+    return chmod(path, on ? 0444 : 0644);
+#endif
 }
 
-static void sc_memfile_read_raw_file(const char *path, char *out, size_t out_sz) {
-    if (!out || out_sz == 0) return;
-    out[0] = '\0';
-    FILE *f = fopen(path, "rb");
-    if (!f) return;
-    size_t n = fread(out, 1, out_sz - 1, f);
-    out[n] = '\0';
-    fclose(f);
-}
-
-TEST memfile_volatile_discard_on_close(void) {
-    sc_memfile_write_raw_file(SC_MEMFILE_TEST_PATH, "orig");
-
+TEST(memfile_volatile_discards_changes) {
+    const char *path = "mf_volatile.tmp";
     sc_memfile_t mf;
-    ASSERT_EQ((int)SC_MEMFILE_OPEN_OK, (int)sc_memfile_open(&mf, SC_MEMFILE_TEST_PATH, "rb+", SC_MEMFILE_MEMORY_VOLATILE));
-    ASSERT_EQ((int)SC_MEMFILE_MEMORY_VOLATILE, (int)sc_memfile_mode(&mf));
-
-    ASSERT_EQ(0, sc_memfile_seek(&mf, 0, SEEK_SET));
-    ASSERT_EQ(4, (int)sc_memfile_write("NEWW", 1, 4, &mf));
-    ASSERT_EQ(0, sc_memfile_close(&mf));
-
-    char out[16];
-    sc_memfile_read_raw_file(SC_MEMFILE_TEST_PATH, out, sizeof(out));
-    ASSERT(strcmp(out, "orig") == 0);
-    remove(SC_MEMFILE_TEST_PATH);
+    ASSERT_INT(0, sc_test_write_file(path, "orig"));
+    ASSERT_INT(SC_MEMFILE_OPEN_OK, sc_memfile_open(&mf, path, NULL, SC_MEMFILE_MEMORY_VOLATILE));
+    ASSERT_INT(4, sc_memfile_size(&mf));
+    ASSERT_INT(4, sc_memfile_write("NEWW", 1, 4, &mf));
+    ASSERT(memcmp(sc_memfile_data(&mf), "NEWW", 4) == 0);
+    ASSERT_INT(0, sc_memfile_flush(&mf));
+    ASSERT_INT(0, sc_memfile_close(&mf));
+    ASSERT_STR("orig", content(path));
+    remove(path);
     PASS();
 }
-
-TEST memfile_writeback_persist_on_close(void) {
-    sc_memfile_write_raw_file(SC_MEMFILE_TEST_PATH, "orig");
-
+TEST(memfile_writeback_saves_on_flush_and_close) {
+    const char *path = "mf_writeback.tmp";
     sc_memfile_t mf;
-    ASSERT_EQ((int)SC_MEMFILE_OPEN_OK, (int)sc_memfile_open(&mf, SC_MEMFILE_TEST_PATH, "rb+", SC_MEMFILE_MEMORY_WRITEBACK));
-    ASSERT_EQ((int)SC_MEMFILE_MEMORY_WRITEBACK, (int)sc_memfile_mode(&mf));
-
-    ASSERT_EQ(0, sc_memfile_seek(&mf, 0, SEEK_SET));
-    ASSERT_EQ(4, (int)sc_memfile_write("done", 1, 4, &mf));
-    ASSERT_EQ(0, sc_memfile_close(&mf));
-
-    char out[16];
-    sc_memfile_read_raw_file(SC_MEMFILE_TEST_PATH, out, sizeof(out));
-    ASSERT(strcmp(out, "done") == 0);
-    remove(SC_MEMFILE_TEST_PATH);
+    ASSERT_INT(0, sc_test_write_file(path, "orig"));
+    ASSERT_INT(SC_MEMFILE_OPEN_OK, sc_memfile_open(&mf, path, NULL, SC_MEMFILE_MEMORY_WRITEBACK));
+    ASSERT_INT(4, sc_memfile_write("one!", 1, 4, &mf));
+    ASSERT_STR("orig", content(path));
+    ASSERT_INT(0, sc_memfile_flush(&mf));
+    ASSERT_STR("one!", content(path));
+    ASSERT_INT(4, sc_memfile_write("two!", 1, 4, &mf));
+    ASSERT_INT(0, sc_memfile_close(&mf));
+    ASSERT_STR("one!two!", content(path));
+    ASSERT_STR("(no file)", content("mf_writeback.tmp.sc-tmp"));
+    remove(path);
     PASS();
 }
-
-TEST memfile_writethru_immediate_persist(void) {
-    sc_memfile_write_raw_file(SC_MEMFILE_TEST_PATH, "orig");
-
+TEST(memfile_writeback_creates_a_new_file) {
+    const char *path = "mf_new.tmp";
     sc_memfile_t mf;
-    ASSERT_EQ((int)SC_MEMFILE_OPEN_OK, (int)sc_memfile_open(&mf, SC_MEMFILE_TEST_PATH, "rb+", SC_MEMFILE_MEMORY_WRITETHRU));
-    ASSERT_EQ((int)SC_MEMFILE_MEMORY_WRITETHRU, (int)sc_memfile_mode(&mf));
-
-    ASSERT_EQ(0, sc_memfile_seek(&mf, 0, SEEK_SET));
-    ASSERT_EQ(4, (int)sc_memfile_write("sync", 1, 4, &mf));
-
-    /* Should be persisted even before close in writethru mode. */
-    char out_mid[16];
-    sc_memfile_read_raw_file(SC_MEMFILE_TEST_PATH, out_mid, sizeof(out_mid));
-    ASSERT(strcmp(out_mid, "sync") == 0);
-
-    ASSERT_EQ(0, sc_memfile_close(&mf));
-    remove(SC_MEMFILE_TEST_PATH);
+    remove(path);
+    ASSERT_INT(SC_MEMFILE_OPEN_OK, sc_memfile_open(&mf, path, NULL, SC_MEMFILE_MEMORY_WRITEBACK));
+    ASSERT_INT(0, sc_memfile_size(&mf));
+    ASSERT_INT(1, sc_memfile_write("hi", 2, 1, &mf));
+    ASSERT_INT(0, sc_memfile_close(&mf));
+    ASSERT_STR("hi", content(path));
+    remove(path);
     PASS();
 }
-
-TEST memfile_classic_roundtrip(void) {
-    remove(SC_MEMFILE_TEST_PATH);
+TEST(memfile_failed_save_keeps_the_data) {
     sc_memfile_t mf;
-    ASSERT_EQ((int)SC_MEMFILE_OPEN_OK, (int)sc_memfile_open(&mf, SC_MEMFILE_TEST_PATH, "wb+", SC_MEMFILE_CLASSIC));
-    ASSERT_EQ((int)SC_MEMFILE_CLASSIC, (int)sc_memfile_mode(&mf));
-
-    ASSERT_EQ(5, (int)sc_memfile_write("hello", 1, 5, &mf));
-    ASSERT_EQ(0, sc_memfile_seek(&mf, 0, SEEK_SET));
-
-    char out[16] = {0};
-    ASSERT_EQ(5, (int)sc_memfile_read(out, 1, 5, &mf));
-    ASSERT(strcmp(out, "hello") == 0);
-
-    ASSERT_EQ(0, sc_memfile_close(&mf));
-    remove(SC_MEMFILE_TEST_PATH);
+    ASSERT_INT(SC_MEMFILE_OPEN_OK,
+               sc_memfile_open(&mf, "no_such_dir/file", NULL, SC_MEMFILE_MEMORY_WRITEBACK));
+    ASSERT_INT(4, sc_memfile_write("data", 1, 4, &mf));
+    ASSERT_INT(-1, sc_memfile_close(&mf));
+    ASSERT_INT(4, sc_memfile_size(&mf));   /* still open, nothing lost */
+    ASSERT(memcmp(sc_memfile_data(&mf), "data", 4) == 0);
+    sc_memfile_discard(&mf);
+    ASSERT_INT(0, sc_memfile_close(&mf));
     PASS();
 }
-
-TEST memfile_invalid_mode_returns_error_and_caller_decides(void) {
+TEST(memfile_writethru_writes_immediately) {
+    const char *path = "mf_writethru.tmp";
     sc_memfile_t mf;
-    ASSERT_EQ((int)SC_MEMFILE_OPEN_INVALID_MODE,
-              (int)sc_memfile_open(&mf, SC_MEMFILE_TEST_PATH, "rb+", (sc_memfile_mode_t)5));
+    ASSERT_INT(0, sc_test_write_file(path, "0123456789"));
+    ASSERT_INT(SC_MEMFILE_OPEN_OK, sc_memfile_open(&mf, path, NULL, SC_MEMFILE_MEMORY_WRITETHRU));
+    ASSERT_INT(0, sc_memfile_seek(&mf, 3, SEEK_SET));
+    ASSERT_INT(3, sc_memfile_write("abc", 1, 3, &mf));
+    ASSERT_STR("012abc6789", content(path));
+    ASSERT_INT(6, sc_memfile_tell(&mf));
+    ASSERT_INT(0, sc_memfile_close(&mf));
+    remove(path);
     PASS();
 }
-
-SUITE(sc_memfile_suite) {
-    RUN_TEST(memfile_volatile_discard_on_close);
-    RUN_TEST(memfile_writeback_persist_on_close);
-    RUN_TEST(memfile_writethru_immediate_persist);
-    RUN_TEST(memfile_classic_roundtrip);
-    RUN_TEST(memfile_invalid_mode_returns_error_and_caller_decides);
+TEST(memfile_classic_round_trip) {
+    const char *path = "mf_classic.tmp";
+    char buf[16] = { 0 };
+    sc_memfile_t mf;
+    ASSERT_INT(SC_MEMFILE_OPEN_OK, sc_memfile_open(&mf, path, "wb+", SC_MEMFILE_CLASSIC));
+    ASSERT_INT(SC_MEMFILE_CLASSIC, sc_memfile_mode(&mf));
+    ASSERT_INT(5, sc_memfile_write("hello", 1, 5, &mf));
+    ASSERT_INT(5, sc_memfile_tell(&mf));
+    ASSERT_INT(5, sc_memfile_size(&mf));
+    ASSERT(sc_memfile_data(&mf) == NULL);
+    ASSERT_INT(0, sc_memfile_seek(&mf, 0, SEEK_SET));
+    ASSERT_INT(5, sc_memfile_read(buf, 1, 5, &mf));
+    ASSERT_STR("hello", buf);
+    ASSERT_INT(0, sc_memfile_close(&mf));
+    remove(path);
+    PASS();
+}
+TEST(memfile_classic_creates_only_missing_files) {
+    const char *path = "mf_create.tmp";
+    sc_memfile_t mf;
+    remove(path);
+    ASSERT_INT(SC_MEMFILE_OPEN_IO_ERROR, sc_memfile_open(&mf, path, "rb", SC_MEMFILE_CLASSIC));
+    ASSERT_STR("(no file)", content(path));
+    ASSERT_INT(SC_MEMFILE_OPEN_OK, sc_memfile_open(&mf, path, NULL, SC_MEMFILE_CLASSIC));
+    ASSERT_INT(0, sc_memfile_close(&mf));
+    ASSERT_STR("", content(path));
+    remove(path);
+    PASS();
+}
+/* A failed open used to fall back to a mode that empties the file. */
+TEST(memfile_failed_open_never_destroys_the_file) {
+    const char *path = "mf_readonly.tmp";
+    static const sc_memfile_mode_t modes[] = { SC_MEMFILE_CLASSIC, SC_MEMFILE_MEMORY_WRITETHRU };
+    ASSERT_INT(0, sc_test_write_file(path, "important"));
+    ASSERT_INT(0, read_only(path, 1));
+    for (int i = 0; i < 2; i++) {
+        sc_memfile_t mf;
+        sc_memfile_open_result_t rc = sc_memfile_open(&mf, path, NULL, modes[i]);
+        if (rc == SC_MEMFILE_OPEN_OK) sc_memfile_discard(&mf);   /* root may write anything */
+        else ASSERT_INT(SC_MEMFILE_OPEN_IO_ERROR, rc);
+        ASSERT_STR("important", content(path));
+    }
+    ASSERT_INT(0, read_only(path, 0));
+    remove(path);
+    PASS();
+}
+TEST(memfile_directory_is_not_an_empty_file) {
+    sc_memfile_t mf;
+    for (int m = SC_MEMFILE_MEMORY_VOLATILE; m <= SC_MEMFILE_CLASSIC; m++)
+        ASSERT_INT(SC_MEMFILE_OPEN_IO_ERROR, sc_memfile_open(&mf, ".", NULL, (sc_memfile_mode_t)m));
+    PASS();
+}
+TEST(memfile_seek_and_sparse_write) {
+    const char *path = "mf_seek.tmp";
+    char buf[16];
+    sc_memfile_t mf;
+    remove(path);
+    ASSERT_INT(SC_MEMFILE_OPEN_OK, sc_memfile_open(&mf, path, NULL, SC_MEMFILE_MEMORY_VOLATILE));
+    ASSERT_INT(2, sc_memfile_write("ab", 1, 2, &mf));
+    ASSERT_INT(0, sc_memfile_seek(&mf, 3, SEEK_END));
+    ASSERT_INT(0, sc_memfile_read(buf, 1, 1, &mf));
+    ASSERT_INT(1, sc_memfile_write("z", 1, 1, &mf));
+    ASSERT_INT(6, sc_memfile_size(&mf));
+    ASSERT(memcmp(sc_memfile_data(&mf), "ab\0\0\0z", 6) == 0);
+    ASSERT_INT(0, sc_memfile_seek(&mf, -2, SEEK_CUR));
+    ASSERT_INT(4, sc_memfile_tell(&mf));
+    ASSERT_INT(-1, sc_memfile_seek(&mf, -5, SEEK_CUR));
+    ASSERT_INT(4, sc_memfile_tell(&mf));
+    ASSERT_INT(-1, sc_memfile_seek(&mf, LONG_MIN, SEEK_SET));
+    ASSERT_INT(-1, sc_memfile_seek(&mf, 0, 99));
+    ASSERT_INT(0, sc_memfile_seek(&mf, 0, SEEK_SET));
+    ASSERT_INT(1, sc_memfile_read(buf, 4, 5, &mf));   /* one whole item, then a partial one */
+    ASSERT_INT(6, sc_memfile_tell(&mf));
+    sc_memfile_discard(&mf);
+    PASS();
+}
+TEST(memfile_size_overflow) {
+    char buf[8] = { 0 };
+    sc_memfile_t mf;
+    remove("mf_overflow.tmp");
+    ASSERT_INT(SC_MEMFILE_OPEN_OK,
+               sc_memfile_open(&mf, "mf_overflow.tmp", NULL, SC_MEMFILE_MEMORY_VOLATILE));
+    ASSERT_INT(8, sc_memfile_write("12345678", 1, 8, &mf));
+    volatile size_t huge = SIZE_MAX / 2 + 2;
+    ASSERT_INT(0, sc_memfile_write(buf, huge, 2, &mf));     /* wraps to 2 */
+    ASSERT_INT(8, sc_memfile_size(&mf));
+    ASSERT_INT(0, sc_memfile_seek(&mf, 0, SEEK_SET));
+    ASSERT_INT(8, sc_memfile_read(buf, 1, SIZE_MAX, &mf));
+    sc_memfile_discard(&mf);
+    PASS();
+}
+TEST(memfile_invalid_arguments) {
+    sc_memfile_t mf;
+    ASSERT_INT(SC_MEMFILE_OPEN_INVALID_ARGUMENT, sc_memfile_open(NULL, "x", NULL, SC_MEMFILE_CLASSIC));
+    ASSERT_INT(SC_MEMFILE_OPEN_INVALID_ARGUMENT, sc_memfile_open(&mf, NULL, NULL, SC_MEMFILE_CLASSIC));
+    ASSERT_INT(SC_MEMFILE_OPEN_INVALID_ARGUMENT, sc_memfile_open(&mf, "", NULL, SC_MEMFILE_CLASSIC));
+    ASSERT_INT(SC_MEMFILE_OPEN_INVALID_MODE, sc_memfile_open(&mf, "x", NULL, (sc_memfile_mode_t)9));
+    /* a file that never opened is safe to use */
+    char c = 0;
+    ASSERT_INT(0, sc_memfile_read(&c, 1, 1, &mf) + sc_memfile_write(&c, 1, 1, &mf));
+    ASSERT_INT(-1, sc_memfile_seek(&mf, 0, SEEK_SET));
+    ASSERT_INT(-1, sc_memfile_tell(&mf));
+    ASSERT_INT(-1, sc_memfile_flush(&mf));
+    ASSERT_INT(0, sc_memfile_size(&mf));
+    ASSERT_INT(0, sc_memfile_close(&mf));
+    ASSERT_INT(-1, sc_memfile_close(NULL));
+    ASSERT(sc_memfile_data(NULL) == NULL && sc_memfile_size(NULL) == 0);
+    ASSERT_INT(SC_MEMFILE_CLASSIC, sc_memfile_mode(NULL));
+    sc_memfile_discard(NULL);
+    PASS();
+}
+TEST(memfile_survives_any_failed_allocation) {
+    const char *path = "mf_oom.tmp";
+    ASSERT_INT(0, sc_test_write_file(path, "0123456789"));
+    for (int i = 0; ; i++) {
+        sc_memfile_t mf;
+        sc_test_fail_alloc(i);
+        int opened = sc_memfile_open(&mf, path, NULL, SC_MEMFILE_MEMORY_WRITEBACK) == SC_MEMFILE_OPEN_OK;
+        int wrote  = opened && sc_memfile_seek(&mf, 0, SEEK_END) == 0 &&
+                     sc_memfile_write(text, 1, 200, &mf) == 200;
+        int closed = opened && sc_memfile_close(&mf) == 0;
+        int failed = sc_test_alloc_failed();
+        sc_test_fail_alloc(-1);
+        if (opened && !closed) sc_memfile_discard(&mf);
+        ASSERT(failed || (opened && wrote && closed));
+        if (!failed) break;
+        ASSERT_INT(0, strncmp(content(path), "0123456789", 10));
+        ASSERT(i < 50);
+    }
+    remove(path);
+    PASS();
+}
+#ifndef _WIN32
+TEST(memfile_save_keeps_links_and_permissions) {
+    struct stat st;
+    sc_memfile_t mf;
+    remove("mf_link.tmp");
+    ASSERT_INT(0, sc_test_write_file("mf_target.tmp", "old"));
+    ASSERT_INT(0, chmod("mf_target.tmp", 0600));
+    ASSERT_INT(0, symlink("mf_target.tmp", "mf_link.tmp"));
+    ASSERT_INT(SC_MEMFILE_OPEN_OK, sc_memfile_open(&mf, "mf_link.tmp", NULL, SC_MEMFILE_MEMORY_WRITEBACK));
+    ASSERT_INT(3, sc_memfile_write("new", 1, 3, &mf));
+    ASSERT_INT(0, sc_memfile_close(&mf));
+    ASSERT_STR("new", content("mf_target.tmp"));
+    ASSERT_INT(0, lstat("mf_link.tmp", &st));
+    ASSERT(S_ISLNK(st.st_mode));
+    ASSERT_INT(0, stat("mf_target.tmp", &st));
+    ASSERT_INT(0600, st.st_mode & 0777);
+    remove("mf_link.tmp");
+    remove("mf_target.tmp");
+    PASS();
+}
+#endif
+void memfile_suite(void) {
+    RUN_TEST(memfile_volatile_discards_changes);
+    RUN_TEST(memfile_writeback_saves_on_flush_and_close);
+    RUN_TEST(memfile_writeback_creates_a_new_file);
+    RUN_TEST(memfile_failed_save_keeps_the_data);
+    RUN_TEST(memfile_writethru_writes_immediately);
+    RUN_TEST(memfile_classic_round_trip);
+    RUN_TEST(memfile_classic_creates_only_missing_files);
+    RUN_TEST(memfile_failed_open_never_destroys_the_file);
+    RUN_TEST(memfile_directory_is_not_an_empty_file);
+    RUN_TEST(memfile_seek_and_sparse_write);
+    RUN_TEST(memfile_size_overflow);
+    RUN_TEST(memfile_invalid_arguments);
+    RUN_TEST(memfile_survives_any_failed_allocation);
+#ifndef _WIN32
+    RUN_TEST(memfile_save_keeps_links_and_permissions);
+#endif
 }

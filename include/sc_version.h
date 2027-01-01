@@ -3,15 +3,25 @@
 
 /*
  * sc_version.h
- * Centralised version helpers for SaferCode headers.
+ * Library version, and compile-time checks against it.
+ *
+ * @sc_version 0.10.0
+ *
+ *   SC_REQUIRE_VERSION(SC, 1, 0, 0);          // the library as a whole
+ *   SC_REQUIRE_VERSION(SC_ARENA, 1, 0, 0);    // one header
+ *
+ * A header's own version is the library release in which it last changed.
+ * CMake, the installed package and the documentation all read the numbers
+ * below; they are not repeated anywhere else.
  */
 
 #include <stdint.h>
 
 #define SC_VERSION_MAJOR 0
-#define SC_VERSION_MINOR 9
-#define SC_VERSION_PATCH 2
+#define SC_VERSION_MINOR 10
+#define SC_VERSION_PATCH 0
 
+/* One comparable number: 1.2.3 becomes 1002003. */
 #define SC_MAKE_VERSION(maj, min, pat) \
     ((uint32_t)((maj) * 1000000u + (min) * 1000u + (pat)))
 
@@ -20,12 +30,16 @@
 #define SC_HEADER_VERSION(HEADER) \
     SC_MAKE_VERSION(HEADER##_VERSION_MAJOR, HEADER##_VERSION_MINOR, HEADER##_VERSION_PATCH)
 
-#if __STDC_VERSION__ >= 201112L
-#  define SC_REQUIRE_VERSION(HEADER, maj, min, pat) \
-    _Static_assert(SC_HEADER_VERSION(HEADER) >= SC_MAKE_VERSION((maj), (min), (pat)), \
-                   #HEADER " version too old")
+/* Older MSVC modes lack _Static_assert but accept static_assert in C. */
+#if defined(_MSC_VER) && !defined(__clang__) && \
+    (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 201112L)
+#  define _SC_STATIC_ASSERT(cond, msg) static_assert(cond, msg)
 #else
-#  define SC_REQUIRE_VERSION(HEADER, maj, min, pat)
+#  define _SC_STATIC_ASSERT(cond, msg) _Static_assert(cond, msg)
 #endif
+
+#define SC_REQUIRE_VERSION(HEADER, maj, min, pat) \
+    _SC_STATIC_ASSERT(SC_HEADER_VERSION(HEADER) >= SC_MAKE_VERSION((maj), (min), (pat)), \
+                      #HEADER " version too old")
 
 #endif /* SC_VERSION_H */

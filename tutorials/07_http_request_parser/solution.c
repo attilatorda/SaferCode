@@ -5,6 +5,7 @@ static int parse_request_line(const char *line,
                               char *method, size_t msz,
                               char *path, size_t psz,
                               char *version, size_t vsz) {
+    (void)msz; (void)psz; (void)vsz;   /* the widths below match the buffers in main() */
     return sscanf(line, "%15s %127s %15s", method, path, version) == 3 ? 0 : -1;
 }
 

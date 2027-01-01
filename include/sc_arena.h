@@ -3,205 +3,226 @@
 
 /*
  * sc_arena.h
- * Linear (bump) arena allocator for SaferCode.
+ * Arena allocator: many cheap allocations, freed all at once.
  *
- * Features:
- *   - Two modes: dynamic (grows via SC_ALLOC) or fixed (user‑supplied buffer).
- *   - Allocations are bump‑pointer with configurable alignment.
- *   - Reset the arena to reuse memory without freeing.
- *   - Integrates with sc_raii.h (AUTO_ARENA, SC_ALLOC/SC_FREE).
- *   - Thread‑unsafe by design – caller must synchronise if needed.
+ * @sc_version 0.10.0
  *
- * Usage:
- *   #include "sc_arena.h"
- *
- *   // Dynamic arena (grows from heap)
  *   sc_arena_t arena;
- *   sc_arena_init(&arena, 4096);        // initial capacity 4 KB
+ *   if (sc_arena_init(&arena, 4096) != 0) return -1;
+ *   char *name = sc_arena_strdup(&arena, "hello");
+ *   sc_arena_reset(&arena);      // everything is gone, the memory is reused
+ *   sc_arena_destroy(&arena);    // memory goes back to the heap
  *
- *   void *p = sc_arena_alloc(&arena, 128);
- *   char *str = sc_arena_alloc_str(&arena, "hello");
+ * A dynamic arena adds another block when it is full. Existing blocks never
+ * move, so pointers stay valid until you reset or destroy the arena.
  *
- *   sc_arena_reset(&arena);             // rewinds, memory can be reused
- *   sc_arena_destroy(&arena);           // frees heap buffer
- *
- *   // Fixed arena (user‑supplied buffer, no heap allocation)
+ * A fixed arena works inside a buffer you supply and never uses the heap:
  *   uint8_t buffer[2048];
- *   sc_arena_init_fixed(&arena, buffer, sizeof(buffer));
- *   // ... use arena, no need to destroy
+ *   sc_arena_init_fixed(&arena, buffer, sizeof buffer);
+ *
+ * Allocation returns NULL when memory runs out. An arena is not thread-safe.
  */
 
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#include <stdlib.h>
 
-#include "sc_raii.h"    // provides SC_ALLOC, SC_FREE, AUTO_CLEANUP
-#include "sc_panic.h"   // provides SC_PANIC
-#include "sc_string.h"  // for SC_String
+#include "sc_raii.h"
+#include "sc_panic.h"
+#include "sc_string.h"
 
-/* =========================================================================
- * Configuration
- * ========================================================================= */
+/* Must be a power of two. 16 suits every standard type and SSE. */
 #ifndef SC_ARENA_DEFAULT_ALIGNMENT
-#  define SC_ARENA_DEFAULT_ALIGNMENT 16   /* sufficient for SSE, long double, etc. */
+#  define SC_ARENA_DEFAULT_ALIGNMENT 16
+#endif
+#if (SC_ARENA_DEFAULT_ALIGNMENT & (SC_ARENA_DEFAULT_ALIGNMENT - 1)) != 0
+#  error "SC_ARENA_DEFAULT_ALIGNMENT must be a power of two"
 #endif
 
-/* If defined, dynamic arenas never grow. Out-of-space becomes a hard fail.
-   Useful for safety-critical code where pointer stability is required. */
+/* Set to 1 to make running out of the initial capacity a panic, for programs
+ * that must not allocate after start-up. */
 #ifndef SC_ARENA_NO_GROW
 #  define SC_ARENA_NO_GROW 0
 #endif
 
-/* =========================================================================
- * Types
- * ========================================================================= */
+SC_HEADER_BEGIN
+
 typedef enum {
-    SC_ARENA_DYNAMIC,   /* buffer allocated via SC_ALLOC, can grow */
-    SC_ARENA_FIXED      /* user‑supplied buffer, cannot grow */
+    SC_ARENA_DYNAMIC,
+    SC_ARENA_FIXED
 } sc_arena_type_t;
 
+typedef struct sc_arena_block {
+    struct sc_arena_block *next;
+    uint8_t               *data;       /* aligned start of the usable bytes */
+    size_t                 capacity;
+} sc_arena_block_t;
+
 typedef struct sc_arena {
-    uint8_t      *buffer;        /* start of memory block */
-    size_t        capacity;      /* total bytes in buffer */
-    size_t        offset;        /* next free byte offset */
-    sc_arena_type_t type;
-    /* For dynamic arenas, we also store the originally allocated pointer
-       (may be different from buffer if we later realloc). We'll keep it simple:
-       buffer always points to current allocation, and we use SC_FREE on destroy.
-       For dynamic, we own the buffer; for fixed, we don't. */
-    int           owns_buffer;    /* 1 if we should SC_FREE(buffer) on destroy */
+    uint8_t          *buffer;          /* block being filled */
+    size_t            capacity;        /* its size */
+    size_t            offset;          /* bytes used in it */
+    size_t            used_before;     /* bytes used in earlier blocks */
+    size_t            total_capacity;  /* all blocks together */
+    sc_arena_block_t *first;           /* NULL for a fixed arena */
+    sc_arena_block_t *current;
+    sc_arena_type_t   type;
 } sc_arena_t;
 
-/* =========================================================================
- * Initialisation
- * ========================================================================= */
+/* ======================================================================
+ * Internal
+ * ====================================================================== */
+static inline sc_arena_block_t *_sc_arena_new_block(size_t capacity) {
+    size_t total;
+    const size_t extra = sizeof(sc_arena_block_t) + SC_ARENA_DEFAULT_ALIGNMENT - 1;
+    if (sc_size_add(capacity, extra, &total) != 0) return NULL;
+    sc_arena_block_t *b = (sc_arena_block_t*)SC_ALLOC(total);
+    if (!b) return NULL;
+    uintptr_t start   = (uintptr_t)(b + 1);
+    uintptr_t aligned = (start + SC_ARENA_DEFAULT_ALIGNMENT - 1)
+                      & ~(uintptr_t)(SC_ARENA_DEFAULT_ALIGNMENT - 1);
+    b->next     = NULL;
+    b->data     = (uint8_t*)(b + 1) + (aligned - start);
+    b->capacity = capacity;
+    return b;
+}
 
-/* Initialise a dynamic arena with an initial capacity (bytes).
-   Capacity will be rounded up to alignment. Returns 0 on success, -1 on OOM. */
+static inline void _sc_arena_use_block(sc_arena_t *arena, sc_arena_block_t *b) {
+    arena->current  = b;
+    arena->buffer   = b->data;
+    arena->capacity = b->capacity;
+    arena->offset   = 0;
+}
+
+/* Bump-allocate from the current block, or NULL if it does not fit. */
+static inline void *_sc_arena_bump(sc_arena_t *arena, size_t size, size_t align) {
+    if (!arena->buffer) return NULL;
+    size_t pad  = (size_t)(0u - ((uintptr_t)arena->buffer + arena->offset)) & (align - 1);
+    size_t left = arena->capacity - arena->offset;
+    if (pad > left || size > left - pad) return NULL;
+    void *p = arena->buffer + arena->offset + pad;
+    arena->offset += pad + size;
+    return p;
+}
+
+/* ======================================================================
+ * Lifecycle
+ * ====================================================================== */
+
+/* 0 on success, -1 if out of memory. A capacity of 0 selects a small default.
+ * After a failure the arena is empty and safe to destroy. */
 static inline int sc_arena_init(sc_arena_t *arena, size_t initial_capacity) {
     if (!arena) return -1;
-    if (initial_capacity == 0) initial_capacity = 64;
-    /* Align capacity to default alignment */
-    size_t align = SC_ARENA_DEFAULT_ALIGNMENT;
-    initial_capacity = (initial_capacity + align - 1) & ~(align - 1);
-
-    arena->buffer = (uint8_t*)SC_ALLOC(initial_capacity);
-    if (!arena->buffer) return -1;
-    arena->capacity = initial_capacity;
-    arena->offset = 0;
+    memset(arena, 0, sizeof *arena);
     arena->type = SC_ARENA_DYNAMIC;
-    arena->owns_buffer = 1;
+    if (initial_capacity == 0) initial_capacity = 64;
+    if (initial_capacity > SIZE_MAX - SC_ARENA_DEFAULT_ALIGNMENT) return -1;
+    initial_capacity = (initial_capacity + SC_ARENA_DEFAULT_ALIGNMENT - 1)
+                     & ~(size_t)(SC_ARENA_DEFAULT_ALIGNMENT - 1);
+    arena->first = _sc_arena_new_block(initial_capacity);
+    if (!arena->first) return -1;
+    arena->total_capacity = initial_capacity;
+    _sc_arena_use_block(arena, arena->first);
     return 0;
 }
 
-/* Initialise a fixed arena from a user‑supplied buffer.
-   The buffer must remain valid for the lifetime of the arena.
-   No heap allocation occurs. */
+/* Use the caller's buffer, which must outlive the arena. It can have any
+ * alignment; a few bytes at the start may be skipped. */
 static inline void sc_arena_init_fixed(sc_arena_t *arena, void *buffer, size_t size) {
-    if (!arena || !buffer) return;
-    arena->buffer = (uint8_t*)buffer;
-    arena->capacity = size;
-    arena->offset = 0;
+    if (!arena) return;
+    memset(arena, 0, sizeof *arena);
     arena->type = SC_ARENA_FIXED;
-    arena->owns_buffer = 0;
+    if (!buffer) return;
+    arena->buffer         = (uint8_t*)buffer;
+    arena->capacity       = size;
+    arena->total_capacity = size;
 }
 
-/* Destroy an arena – frees dynamic buffer if owned.
-   After destroy, the arena must not be used unless re‑initialised. */
+/* Free everything. Calling it twice is harmless. */
 static inline void sc_arena_destroy(sc_arena_t *arena) {
     if (!arena) return;
-    if (arena->owns_buffer && arena->buffer) {
-        SC_FREE(arena->buffer);
+    sc_arena_block_t *b = arena->first;
+    while (b) {
+        sc_arena_block_t *next = b->next;
+        SC_FREE(b);
+        b = next;
     }
-    arena->buffer = NULL;
-    arena->capacity = 0;
-    arena->offset = 0;
+    sc_arena_type_t type = arena->type;
+    memset(arena, 0, sizeof *arena);
+    arena->type = type;
 }
 
-/* Reset the arena – rewinds the offset, allowing reuse of all memory.
-   Does not free the underlying buffer. */
+/* Forget all allocations but keep the memory for reuse. */
 static inline void sc_arena_reset(sc_arena_t *arena) {
-    if (arena) arena->offset = 0;
+    if (!arena) return;
+    arena->used_before = 0;
+    arena->offset      = 0;
+    if (arena->first) _sc_arena_use_block(arena, arena->first);
 }
 
-/* =========================================================================
+/* ======================================================================
  * Allocation
- * ========================================================================= */
+ * ====================================================================== */
 
-/* Internal: align offset and check capacity.
-   Returns aligned offset, or SIZE_MAX if not enough space.
-   For dynamic arenas, we could grow here – we'll implement that later. */
-static inline size_t _sc_arena_align_offset(sc_arena_t *arena, size_t alignment) {
-    size_t off = arena->offset;
-    size_t aligned = (off + alignment - 1) & ~(alignment - 1);
-    return aligned;
-}
+/* Uninitialised memory at the given power-of-two alignment. NULL if size is 0,
+ * the alignment is invalid, or memory runs out. */
+static inline void *sc_arena_alloc_aligned(sc_arena_t *arena, size_t size, size_t align) {
+    if (!arena || size == 0 || align == 0 || (align & (align - 1)) != 0) return NULL;
 
-/* Try to grow a dynamic arena when space is insufficient.
-   Returns 0 on success, -1 on failure. */
-static inline int _sc_arena_grow(sc_arena_t *arena, size_t min_capacity) {
-    if (arena->type != SC_ARENA_DYNAMIC) return -1;  /* fixed cannot grow */
+    void *p = _sc_arena_bump(arena, size, align);
+    if (p || arena->type != SC_ARENA_DYNAMIC || !arena->current) return p;
+
+    /* After a reset there may be later blocks waiting to be reused. */
+    while (arena->current->next) {
+        arena->used_before += arena->offset;
+        _sc_arena_use_block(arena, arena->current->next);
+        p = _sc_arena_bump(arena, size, align);
+        if (p) return p;
+    }
 
 #if SC_ARENA_NO_GROW
-    (void)min_capacity;
-    SC_PANIC("arena growth disabled (SC_ARENA_NO_GROW=1); "
-             "allocation would invalidate existing pointers");
+    SC_PANIC("arena is full and growth is disabled (SC_ARENA_NO_GROW=1)");
+    return NULL;
 #else
-
-    size_t new_cap = arena->capacity;
-    do {
-        if (new_cap == 0) new_cap = 64;
-        else new_cap *= 2;
-    } while (new_cap < min_capacity);
-    /* Align new_cap to alignment */
-    size_t align = SC_ARENA_DEFAULT_ALIGNMENT;
-    new_cap = (new_cap + align - 1) & ~(align - 1);
-
-    uint8_t *new_buf = (uint8_t*)SC_ALLOC(new_cap);
-    if (!new_buf) return -1;
-    memcpy(new_buf, arena->buffer, arena->offset);
-    SC_FREE(arena->buffer);
-    arena->buffer = new_buf;
-    arena->capacity = new_cap;
-    return 0;
+    size_t needed;
+    if (sc_size_add(size, align - 1, &needed) != 0) return NULL;
+    size_t next_capacity = arena->capacity > SIZE_MAX / 2 ? arena->capacity
+                                                          : arena->capacity * 2;
+    if (next_capacity < needed) next_capacity = needed;
+    sc_arena_block_t *b = _sc_arena_new_block(next_capacity);
+    if (!b) return NULL;
+    arena->current->next   = b;
+    arena->used_before    += arena->offset;
+    arena->total_capacity += next_capacity;
+    _sc_arena_use_block(arena, b);
+    return _sc_arena_bump(arena, size, align);
 #endif
 }
 
-/* Allocate a block of uninitialised memory from the arena.
-   Returns NULL if out of memory (or OOM on grow attempt). */
-static inline void* sc_arena_alloc(sc_arena_t *arena, size_t size) {
-    if (!arena || size == 0) return NULL;
-
-    size_t align = SC_ARENA_DEFAULT_ALIGNMENT;
-    size_t aligned_off = _sc_arena_align_offset(arena, align);
-    if (aligned_off + size > arena->capacity) {
-        /* Try to grow if dynamic */
-        if (arena->type == SC_ARENA_DYNAMIC) {
-            if (_sc_arena_grow(arena, aligned_off + size) != 0)
-                return NULL;
-            /* After grow, re‑compute aligned offset (offset unchanged, capacity increased) */
-            aligned_off = _sc_arena_align_offset(arena, align);
-            if (aligned_off + size > arena->capacity) return NULL; /* should not happen */
-        } else {
-            return NULL; /* fixed arena out of space */
-        }
-    }
-    void *ptr = arena->buffer + aligned_off;
-    arena->offset = aligned_off + size;
-    return ptr;
+/* Uninitialised memory at SC_ARENA_DEFAULT_ALIGNMENT. */
+static inline void *sc_arena_alloc(sc_arena_t *arena, size_t size) {
+    return sc_arena_alloc_aligned(arena, size, SC_ARENA_DEFAULT_ALIGNMENT);
 }
 
-/* Allocate zero‑initialised memory. */
-static inline void* sc_arena_calloc(sc_arena_t *arena, size_t size) {
+static inline void *sc_arena_calloc(sc_arena_t *arena, size_t size) {
     void *p = sc_arena_alloc(arena, size);
     if (p) memset(p, 0, size);
     return p;
 }
 
-/* Duplicate a C string into the arena (including null terminator).
-   Returns a pointer to the copy, or NULL on OOM. */
-static inline char* sc_arena_strdup(sc_arena_t *arena, const char *s) {
+/* count * size bytes; NULL if the product overflows. */
+static inline void *sc_arena_alloc_array(sc_arena_t *arena, size_t count, size_t size) {
+    size_t total;
+    if (sc_size_mul(count, size, &total) != 0) return NULL;
+    return sc_arena_alloc(arena, total);
+}
+
+#define SC_ARENA_NEW(arena, type) \
+    ((type*)sc_arena_alloc((arena), sizeof(type)))
+#define SC_ARENA_NEW_ARRAY(arena, type, count) \
+    ((type*)sc_arena_alloc_array((arena), (count), sizeof(type)))
+
+static inline char *sc_arena_strdup(sc_arena_t *arena, const char *s) {
     if (!s) return NULL;
     size_t len = strlen(s) + 1;
     char *p = (char*)sc_arena_alloc(arena, len);
@@ -209,42 +230,42 @@ static inline char* sc_arena_strdup(sc_arena_t *arena, const char *s) {
     return p;
 }
 
-/* Duplicate a length‑prefixed SC_String into the arena (no null terminator). */
-static inline SC_String* sc_arena_string_dup(sc_arena_t *arena, const SC_String *src) {
+static inline SC_String *sc_arena_string_dup(sc_arena_t *arena, const SC_String *src) {
     if (!src) return NULL;
-    SC_String *dst = (SC_String*)sc_arena_alloc(arena, sizeof(SC_String) + src->length);
-    if (!dst) return NULL;
-    dst->length = src->length;
-    memcpy(dst->data, src->data, src->length);
+    size_t total;
+    if (sc_size_add(sizeof(SC_String), src->length, &total) != 0) return NULL;
+    SC_String *dst = (SC_String*)sc_arena_alloc(arena, total);
+    if (dst) memcpy(dst, src, total);
     return dst;
 }
 
-/* =========================================================================
- * RAII cleanup macro (requires sc_raii.h)
- * ========================================================================= */
-static inline void _sc_auto_arena(sc_arena_t *p) {
-    if (p) sc_arena_destroy(p);
-}
+/* ======================================================================
+ * Cleanup at scope exit (GCC and Clang)
+ * ====================================================================== */
+static inline void _sc_auto_arena(sc_arena_t *p) { sc_arena_destroy(p); }
 #define AUTO_ARENA AUTO_CLEANUP(_sc_auto_arena)
 
-/* =========================================================================
- * Query functions
- * ========================================================================= */
+/* ======================================================================
+ * Queries
+ * ====================================================================== */
+
+/* Bytes handed out since the last reset, including alignment padding. */
 static inline size_t sc_arena_used(const sc_arena_t *arena) {
-    return arena ? arena->offset : 0;
+    return arena ? arena->used_before + arena->offset : 0;
 }
+/* Bytes left in the current block, before the arena has to grow. */
 static inline size_t sc_arena_remaining(const sc_arena_t *arena) {
     return arena ? arena->capacity - arena->offset : 0;
 }
+/* Size of all blocks together. */
 static inline size_t sc_arena_capacity(const sc_arena_t *arena) {
-    return arena ? arena->capacity : 0;
+    return arena ? arena->total_capacity : 0;
 }
 
-/* =========================================================================
- * Version
- * ========================================================================= */
+SC_HEADER_END
+
 #define SC_ARENA_VERSION_MAJOR 0
-#define SC_ARENA_VERSION_MINOR 9
+#define SC_ARENA_VERSION_MINOR 10
 #define SC_ARENA_VERSION_PATCH 0
 
 #endif /* SC_ARENA_H */

@@ -3,208 +3,137 @@
 
 /*
  * sc_reftracker.h
- * Reference tracker for SaferCode — prevents use-after-free / dangling pointers.
+ * Sets every registered pointer to NULL when the object it points to goes away.
+ *
+ * @sc_version 0.10.0
  *
  * Ported from https://github.com/attilatorda/ReferenceTracker (MIT)
- *
- * ── Overview ───────────────────────────────────────────────────────────────
- * When an object is destroyed, every registered pointer to it is
- * automatically nullified.  Callers check for NULL before use.
  *
  *   sc_reftracker_t tracker;
  *   sc_reftracker_init(&tracker);
  *
- *   MyObj *obj = ...;
  *   MyObj *ref1 = obj, *ref2 = obj;
  *   sc_reftracker_add(&tracker, (void**)&ref1);
  *   sc_reftracker_add(&tracker, (void**)&ref2);
  *
- *   // On object destruction:
- *   sc_reftracker_clear(&tracker);   // sets ref1 = ref2 = NULL
+ *   sc_reftracker_clear(&tracker);   // ref1 == NULL, ref2 == NULL
  *   sc_reftracker_free(&tracker);
+ *   free(obj);
  *
- *
- * ── Two variants, compile-time selected ────────────────────────────────────
- *
- *   Thread-unsafe (default)                  Thread-safe
- *   ─────────────────────────────────────    ──────────────────────────────
- *   Zero-overhead, no locking               Mutex-protected (see below)
- *   For single-threaded code or             For objects shared across threads
- *   externally-synchronised access          (define SC_REF_THREAD_SAFE)
- *
- * ── Thread-safety ──────────────────────────────────────────────────────────
- *  Define SC_REF_THREAD_SAFE before including this header (or globally via
- *  -DSC_REF_THREAD_SAFE) to enable mutex protection on every operation.
- *  Uses CRITICAL_SECTION on Windows, pthread_mutex_t on POSIX.
- *
- * ── Notes ──────────────────────────────────────────────────────────────────
- *  - References must be explicitly registered (sc_reftracker_add) and
- *    unregistered (sc_reftracker_remove) when no longer needed.
- *  - This header is intentionally self-contained (header-only).
- *    Include it in exactly one translation unit per binary to avoid
- *    duplicate static-state issues if thread-safe statics are used.
+ * Rules
+ *   - Only pointers you register are tracked. Copies of them are not.
+ *   - Unregister a pointer variable before it goes out of scope, or the
+ *     tracker will later write to memory that no longer belongs to it.
+ *   - Define SC_REF_THREAD_SAFE for the whole program to lock each tracker.
+ *     That protects the tracker, not the pointers: another thread reading ref1
+ *     while it is cleared still needs its own synchronisation.
  */
 
 #include <stddef.h>
-#include <string.h>
 #include <stdio.h>
+#include <string.h>
 
-#include "sc_raii.h"   /* SC_ALLOC, SC_FREE — sentinel-aware */
+#include "sc_raii.h"
 
-#ifdef _WIN32
-#  include <windows.h>
-#else
-#  include <pthread.h>
+#ifdef SC_REF_THREAD_SAFE
+#  include "sc_sync.h"
 #endif
-
-/* =========================================================================
- * Internal growth factor for the reference array
- * ========================================================================= */
 
 #ifndef SC_REF_INITIAL_CAPACITY
 #  define SC_REF_INITIAL_CAPACITY 8
 #endif
 
-/* =========================================================================
- * Mutex abstraction: thread-safe vs thread-unsafe variant
- * ========================================================================= */
-
-#ifdef SC_REF_THREAD_SAFE
-
-#  ifdef _WIN32
-typedef CRITICAL_SECTION sc_ref_mutex_t;
-static inline void _sc_ref_mutex_init(sc_ref_mutex_t *m)    { InitializeCriticalSection(m); }
-static inline void _sc_ref_mutex_destroy(sc_ref_mutex_t *m) { DeleteCriticalSection(m);     }
-static inline void _sc_ref_mutex_lock(sc_ref_mutex_t *m)    { EnterCriticalSection(m);      }
-static inline void _sc_ref_mutex_unlock(sc_ref_mutex_t *m)  { LeaveCriticalSection(m);      }
-#  else
-typedef pthread_mutex_t sc_ref_mutex_t;
-static inline void _sc_ref_mutex_init(sc_ref_mutex_t *m)    { pthread_mutex_init(m, NULL);  }
-static inline void _sc_ref_mutex_destroy(sc_ref_mutex_t *m) { pthread_mutex_destroy(m);     }
-static inline void _sc_ref_mutex_lock(sc_ref_mutex_t *m)    { pthread_mutex_lock(m);        }
-static inline void _sc_ref_mutex_unlock(sc_ref_mutex_t *m)  { pthread_mutex_unlock(m);      }
-#  endif
-
-#else /* Thread-unsafe variant — zero overhead */
-
-typedef int sc_ref_mutex_t;
-static inline void _sc_ref_mutex_init(sc_ref_mutex_t *m)    { (void)m; }
-static inline void _sc_ref_mutex_destroy(sc_ref_mutex_t *m) { (void)m; }
-static inline void _sc_ref_mutex_lock(sc_ref_mutex_t *m)    { (void)m; }
-static inline void _sc_ref_mutex_unlock(sc_ref_mutex_t *m)  { (void)m; }
-
-#endif /* SC_REF_THREAD_SAFE */
-
-/* =========================================================================
- * sc_reftracker_t
- * ========================================================================= */
+SC_HEADER_BEGIN
 
 typedef struct {
-    void          ***refs;      /* SC_ALLOC'd array of (void **) */
-    size_t           count;
-    size_t           capacity;
-    sc_ref_mutex_t   mutex;
+    void  ***refs;       /* addresses of the registered pointer variables */
+    size_t   count;
+    size_t   capacity;
+#ifdef SC_REF_THREAD_SAFE
+    _sc_mutex_t mutex;
+#endif
 } sc_reftracker_t;
 
-/* =========================================================================
- * Lifecycle
- * ========================================================================= */
+#ifdef SC_REF_THREAD_SAFE
+#  define _SC_REF_LOCK(rt)   _sc_mutex_lock(&(rt)->mutex)
+#  define _SC_REF_UNLOCK(rt) _sc_mutex_unlock(&(rt)->mutex)
+#else
+#  define _SC_REF_LOCK(rt)   ((void)0)
+#  define _SC_REF_UNLOCK(rt) ((void)0)
+#endif
 
+/* 0 on success, -1 if out of memory. */
 static inline int sc_reftracker_init(sc_reftracker_t *rt) {
     if (!rt) return -1;
-    rt->refs     = (void***)SC_ALLOC(SC_REF_INITIAL_CAPACITY * sizeof(void**));
-    rt->count    = 0;
+    memset(rt, 0, sizeof *rt);
+#ifdef SC_REF_THREAD_SAFE
+    _sc_mutex_init(&rt->mutex);
+#endif
+    rt->refs     = NEW_ARRAY(void**, SC_REF_INITIAL_CAPACITY);
     rt->capacity = rt->refs ? SC_REF_INITIAL_CAPACITY : 0;
-    _sc_ref_mutex_init(&rt->mutex);
     return rt->refs ? 0 : -1;
 }
 
-/* Release internal storage.  Does NOT nullify remaining references —
- * call sc_reftracker_clear() first if that is desired. */
+/* Release the tracker itself. Does not touch the registered pointers; call
+ * sc_reftracker_clear() first if they should become NULL. */
 static inline void sc_reftracker_free(sc_reftracker_t *rt) {
     if (!rt) return;
-    _sc_ref_mutex_destroy(&rt->mutex);
-    SC_FREE(rt->refs);
-    rt->refs     = NULL;
+    FREE_PTR(rt->refs);
     rt->count    = 0;
     rt->capacity = 0;
+#ifdef SC_REF_THREAD_SAFE
+    _sc_mutex_destroy(&rt->mutex);
+#endif
 }
 
-/* =========================================================================
- * Reference registration
- * ========================================================================= */
-
+/* Register a pointer variable. Registering it twice has no effect.
+ * 0 on success, -1 if out of memory. */
 static inline int sc_reftracker_add(sc_reftracker_t *rt, void **ref) {
     if (!rt || !ref) return -1;
-
-    _sc_ref_mutex_lock(&rt->mutex);
-
-    /* Check for duplicate */
+    int rc = 0;
+    _SC_REF_LOCK(rt);
     for (size_t i = 0; i < rt->count; i++) {
-        if (rt->refs[i] == ref) {
-            _sc_ref_mutex_unlock(&rt->mutex);
-            return 0;
-        }
+        if (rt->refs[i] == ref) goto done;
     }
-
-    /* Grow if needed — SC_ALLOC + memcpy + SC_FREE (no realloc in sentinel) */
-    if (rt->count >= rt->capacity) {
-        size_t   new_cap  = rt->capacity ? rt->capacity * 2 : SC_REF_INITIAL_CAPACITY;
-        void ***new_refs = (void***)SC_ALLOC(new_cap * sizeof(void**));
-        if (!new_refs) {
-            _sc_ref_mutex_unlock(&rt->mutex);
-            return -1;
-        }
-        memcpy(new_refs, rt->refs, rt->count * sizeof(void**));
-        SC_FREE(rt->refs);
-        rt->refs     = new_refs;
+    if (rt->count == rt->capacity) {
+        size_t new_cap = _sc_grow_capacity(rt->capacity, rt->count + 1, SC_REF_INITIAL_CAPACITY);
+        void ***bigger = RESIZE_ARRAY(void**, rt->refs, new_cap);
+        if (!bigger) { rc = -1; goto done; }
+        rt->refs     = bigger;
         rt->capacity = new_cap;
     }
-
     rt->refs[rt->count++] = ref;
-
-    _sc_ref_mutex_unlock(&rt->mutex);
-    return 0;
+done:
+    _SC_REF_UNLOCK(rt);
+    return rc;
 }
 
-/* Unregister a pointer variable (e.g. when the reference goes out of scope
- * before the object is destroyed). */
+/* Unregister a pointer variable. Unknown ones are ignored. */
 static inline void sc_reftracker_remove(sc_reftracker_t *rt, void **ref) {
     if (!rt || !ref) return;
-
-    _sc_ref_mutex_lock(&rt->mutex);
-
+    _SC_REF_LOCK(rt);
     for (size_t i = 0; i < rt->count; i++) {
         if (rt->refs[i] == ref) {
             rt->refs[i] = rt->refs[--rt->count];
             break;
         }
     }
-
-    _sc_ref_mutex_unlock(&rt->mutex);
+    _SC_REF_UNLOCK(rt);
 }
 
-/* =========================================================================
- * Nullification — call this during object destruction
- * ========================================================================= */
-
+/* Set every registered pointer to NULL and unregister them all. */
 static inline void sc_reftracker_clear(sc_reftracker_t *rt) {
     if (!rt) return;
-
-    _sc_ref_mutex_lock(&rt->mutex);
-
+    _SC_REF_LOCK(rt);
     for (size_t i = 0; i < rt->count; i++) {
-        if (rt->refs[i])
-            *rt->refs[i] = NULL;
+        /* The variable is really a MyObj*, not a void*, so an ordinary store
+         * through void** could be optimised away. memcpy cannot. */
+        void *null_value = NULL;
+        memcpy(rt->refs[i], &null_value, sizeof null_value);
     }
     rt->count = 0;
-
-    _sc_ref_mutex_unlock(&rt->mutex);
+    _SC_REF_UNLOCK(rt);
 }
-
-/* =========================================================================
- * Diagnostics
- * ========================================================================= */
 
 static inline void sc_reftracker_dump(const sc_reftracker_t *rt) {
     if (!rt) return;
@@ -212,11 +141,10 @@ static inline void sc_reftracker_dump(const sc_reftracker_t *rt) {
             rt->count, rt->capacity);
 }
 
-/* =========================================================================
- * Version
- * ========================================================================= */
+SC_HEADER_END
+
 #define SC_REFTRACKER_VERSION_MAJOR 0
-#define SC_REFTRACKER_VERSION_MINOR 9
+#define SC_REFTRACKER_VERSION_MINOR 10
 #define SC_REFTRACKER_VERSION_PATCH 0
 
 #endif /* SC_REFTRACKER_H */

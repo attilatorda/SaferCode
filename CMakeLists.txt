@@ -23,12 +23,23 @@ else()
 endif()
 
 option(SC_DEBUG_SENTINEL "Enable sentinel memory checking" ON)
+set(SAFERCODE_SANITIZE "" CACHE STRING "Sanitizers for SaferCode's own tests, e.g. address,undefined")
+option(SAFERCODE_WERROR "Treat warnings in SaferCode's own code as errors" OFF)
 option(SAFERCODE_BUILD_TESTS "Build the SaferCode test suite" ${SC_TOP_LEVEL})
 option(SAFERCODE_BUILD_EXAMPLES "Build the SaferCode examples and tutorials" ${SC_TOP_LEVEL})
 
 if(SC_TOP_LEVEL)
     set(CMAKE_C_STANDARD 11)
     set(CMAKE_C_STANDARD_REQUIRED ON)
+    include(cmake/CompilerWarnings.cmake)
+    if(SAFERCODE_SANITIZE)
+        if(MSVC)
+            add_compile_options(/fsanitize=${SAFERCODE_SANITIZE})
+        else()
+            add_compile_options(-fsanitize=${SAFERCODE_SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer)
+            add_link_options(-fsanitize=${SAFERCODE_SANITIZE})
+        endif()
+    endif()
 endif()
 
 # SaferCode is header-only; expose its include/ directory as an INTERFACE library.
@@ -39,6 +50,11 @@ target_include_directories(safercode INTERFACE
 )
 if(SC_DEBUG_SENTINEL)
     target_compile_definitions(safercode INTERFACE SC_DEBUG_SENTINEL)
+endif()
+
+if(MINGW)
+    # C99 printf formats such as %zu.
+    target_compile_definitions(safercode INTERFACE __USE_MINGW_ANSI_STDIO=1)
 endif()
 
 # POSIX: the sentinel's background thread. Windows: sc_log.h network targets.

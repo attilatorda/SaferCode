@@ -7,6 +7,5 @@ foreach(TUTORIAL
     06_expression_evaluator
     07_http_request_parser
 )
-    add_executable(tutorial_${TUTORIAL} ${TUTORIAL}/solution.c)
-    target_link_libraries(tutorial_${TUTORIAL} PRIVATE safercode)
+    sc_add_executable(tutorial_${TUTORIAL} ${TUTORIAL}/solution.c)
 endforeach()

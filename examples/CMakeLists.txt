@@ -9,6 +9,5 @@ foreach(EXAMPLE
     08_word_wrapper
     09_csv_to_json
 )
-    add_executable(example_${EXAMPLE} ${EXAMPLE}/main.c)
-    target_link_libraries(example_${EXAMPLE} PRIVATE safercode)
+    sc_add_executable(example_${EXAMPLE} ${EXAMPLE}/main.c)
 endforeach()
