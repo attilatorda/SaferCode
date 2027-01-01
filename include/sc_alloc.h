@@ -5,7 +5,7 @@
  * sc_alloc.h
  * ALLOC: one allocation macro that uses whatever memory the caller chose.
  *
- * @sc_version 0.13.0
+ * @sc_version 0.13.1
  *
  * Write a function once, with ALLOC instead of malloc:
  *
@@ -149,6 +149,12 @@ typedef struct {
     _sc_ctx_t saved;
 } sc_ctx_scope_t;
 
+/* GCC sees the address of a local allocator go into _sc_ctx and warns that it
+ * dangles. It does not: sc_ctx_leave() takes it out before the scope ends. */
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 12
+#  pragma GCC diagnostic push
+#  pragma GCC diagnostic ignored "-Wdangling-pointer"
+#endif
 /* Returns 1 the first time and 0 after that: it is a loop condition. */
 static inline int sc_ctx_enter(sc_ctx_scope_t *scope, sc_allocator_t *allocator) {
     if (scope->state != 0) return 0;
@@ -158,6 +164,9 @@ static inline int sc_ctx_enter(sc_ctx_scope_t *scope, sc_allocator_t *allocator)
     _sc_ctx.current = allocator;
     return 1;
 }
+#if defined(__GNUC__) && !defined(__clang__) && __GNUC__ >= 12
+#  pragma GCC diagnostic pop
+#endif
 static inline void sc_ctx_leave(sc_ctx_scope_t *scope) {
     if (scope->state != 1) return;
     scope->state = 2;
@@ -328,6 +337,6 @@ static inline size_t sc_alloc_size(void *ptr) {
 
 #define SC_ALLOC_VERSION_MAJOR 0
 #define SC_ALLOC_VERSION_MINOR 13
-#define SC_ALLOC_VERSION_PATCH 0
+#define SC_ALLOC_VERSION_PATCH 1
 
 #endif /* SC_ALLOC_H */

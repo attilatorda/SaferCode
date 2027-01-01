@@ -21,3 +21,7 @@ private/
 
 # Written by editor extensions
 .vscode/launch.json
+
+# Compiler output without a name
+a.out
+a.exe

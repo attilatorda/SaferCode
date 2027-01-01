@@ -5,7 +5,7 @@
  * sc_view.h
  * String views: look at part of a text without copying it.
  *
- * @sc_version 0.13.0
+ * @sc_version 0.13.1
  *
  * A view is a pointer and a length. It can show a C string, an SC_String, a
  * line of a memfile, or a piece of any of them. Taking a view allocates
@@ -183,8 +183,7 @@ static inline int sc_view_split(sc_view_t *rest, sc_view_t separator, sc_view_t 
 /* The same for lines, without their \n or \r\n. A newline at the very end does
  * not start another line. */
 static inline int sc_view_line(sc_view_t *rest, sc_view_t *line) {
-    if (!rest || !line || rest->length == 0) return 0;
-    (void)sc_view_split(rest, sc_view_n("\n", 1), line);
+    if (!rest || rest->length == 0 || !sc_view_split(rest, sc_view_n("\n", 1), line)) return 0;
     if (line->length > 0 && line->data[line->length - 1] == '\r') line->length--;
     return 1;
 }
@@ -275,8 +274,7 @@ static inline SC_String *sc_view_replace(sc_view_t v, sc_view_t from, sc_view_t 
     SC_String *s = sc_string_new(NULL, (uint32_t)length);
     if (!s) return NULL;
     char *out = s->data;
-    for (rest = v; count > 0; count--) {
-        at = sc_view_find(rest, from);
+    for (rest = v; (at = sc_view_find(rest, from)) != SC_VIEW_NOT_FOUND; ) {
         if (at > 0)         { memcpy(out, rest.data, at);      out += at; }
         if (to.length > 0)  { memcpy(out, to.data, to.length); out += to.length; }
         rest = sc_view_from(rest, at + from.length);
@@ -289,6 +287,6 @@ SC_HEADER_END
 
 #define SC_VIEW_VERSION_MAJOR 0
 #define SC_VIEW_VERSION_MINOR 13
-#define SC_VIEW_VERSION_PATCH 0
+#define SC_VIEW_VERSION_PATCH 1
 
 #endif /* SC_VIEW_H */

@@ -3,6 +3,8 @@ cmake_minimum_required(VERSION 3.15)
 # include/sc_version.h is the single source of truth for the version number.
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/include/sc_version.h" _sc_version_lines
      REGEX "^#define SC_VERSION_(MAJOR|MINOR|PATCH) +[0-9]+")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/sc_version.h")
 foreach(_part MAJOR MINOR PATCH)
     string(REGEX MATCH "SC_VERSION_${_part} +([0-9]+)" _ "${_sc_version_lines}")
     set(_sc_${_part} "${CMAKE_MATCH_1}")
