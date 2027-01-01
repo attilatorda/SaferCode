@@ -18,19 +18,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux GCC,      os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc }
-          - { name: Linux Clang,    os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=clang }
-          - { name: macOS Clang,    os: macos-latest,   args: "" }
-          - { name: Windows MSVC,   os: windows-latest, args: "" }
-          - { name: Windows MinGW,  os: windows-latest, args: -G Ninja -DCMAKE_C_COMPILER=gcc }
+          - { name: Linux GCC,           os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc }
+          - { name: Linux GCC release,   os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc -DSC_DEBUG_SENTINEL=OFF, config: Release }
+          - { name: Linux Clang,         os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=clang }
+          - { name: Address and UB sanitizer, os: ubuntu-latest, args: -G Ninja -DCMAKE_C_COMPILER=clang "-DSAFERCODE_SANITIZE=address,undefined" }
+          - { name: Thread sanitizer,    os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=clang -DSAFERCODE_SANITIZE=thread }
+          - { name: macOS Clang,         os: macos-latest,   args: "" }
+          - { name: Windows MSVC,        os: windows-latest, args: "" }
+          - { name: Windows MinGW,       os: windows-latest, args: -G Ninja -DCMAKE_C_COMPILER=gcc }
+    env:
+      CONFIG: ${{ matrix.config || 'Debug' }}
     steps:
       - uses: actions/checkout@v5
       - name: Install Ninja
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug ${{ matrix.args }}
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ env.CONFIG }} -DSAFERCODE_WERROR=ON ${{ matrix.args }}
       - name: Build
-        run: cmake --build build --config Debug --parallel
+        run: cmake --build build --config ${{ env.CONFIG }} --parallel
       - name: Test
-        run: ctest --test-dir build -C Debug --output-on-failure
+        run: ctest --test-dir build -C ${{ env.CONFIG }} --output-on-failure --timeout 120 -j 4

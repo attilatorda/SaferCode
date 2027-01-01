@@ -1,0 +1,40 @@
+name: Release
+
+# Pushing a version tag publishes a GitHub release for it, with the matching
+# section of CHANGELOG.md as the notes. Older tags without a release get one too.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Publish missing releases
+        shell: bash
+        run: |
+          git fetch --tags --force
+          newest=$(git tag -l 'v*' --sort=-version:refname | head -1)
+          for tag in $(git tag -l 'v*' --sort=version:refname); do
+            if gh release view "$tag" >/dev/null 2>&1; then continue; fi
+            version=${tag#v}
+            git show "$tag:CHANGELOG.md" |
+              awk -v v="$version" '/^## \[/ { on = index($0, "[" v "]") > 0; next } on' > notes.md
+            [ -s notes.md ] || { echo "No changelog section for $version"; exit 1; }
+            git archive --format=zip --prefix="safercode-$version/" \
+              -o "safercode-$version-headers.zip" "$tag" include LICENSE
+            latest=false; [ "$tag" = "$newest" ] && latest=true
+            gh release create "$tag" "safercode-$version-headers.zip" --verify-tag \
+              --title "SaferCode $version" --notes-file notes.md --latest=$latest
+          done
