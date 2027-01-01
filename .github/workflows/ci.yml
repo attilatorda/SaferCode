@@ -21,7 +21,7 @@ jobs:
           - { name: Linux GCC,           os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc }
           - { name: Linux GCC release,   os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc -DSC_DEBUG_SENTINEL=OFF, config: Release }
           - { name: Linux Clang,         os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=clang }
-          - { name: Address and UB sanitizer, os: ubuntu-latest, args: -G Ninja -DCMAKE_C_COMPILER=clang "-DSAFERCODE_SANITIZE=address,undefined" }
+          - { name: Address and UB sanitizer, os: ubuntu-latest, args: '-G Ninja -DCMAKE_C_COMPILER=clang -DSAFERCODE_SANITIZE=address,undefined' }
           - { name: Thread sanitizer,    os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=clang -DSAFERCODE_SANITIZE=thread }
           - { name: macOS Clang,         os: macos-latest,   args: "" }
           - { name: Windows MSVC,        os: windows-latest, args: "" }
@@ -36,6 +36,12 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ env.CONFIG }} -DSAFERCODE_WERROR=ON ${{ matrix.args }}
       - name: Build
-        run: cmake --build build --config ${{ env.CONFIG }} --parallel
+        shell: bash
+        run: cmake --build build --config ${{ env.CONFIG }} --parallel 2>&1 | tee build.log
       - name: Test
-        run: ctest --test-dir build -C ${{ env.CONFIG }} --output-on-failure --timeout 120 -j 4
+        shell: bash
+        run: ctest --test-dir build -C ${{ env.CONFIG }} --output-on-failure --timeout 120 -j 4 2>&1 | tee test.log
+      - name: Show the errors on the summary page
+        if: failure()
+        shell: bash
+        run: bash .github/annotate.sh build.log test.log

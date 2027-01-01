@@ -153,7 +153,9 @@ TEST(sentinel_background_thread_finds_damage) {
     sc_sentinel_start();
     sc_sentinel_start();   /* harmless */
     char *p = (char*)SC_ALLOC(8);
+    _sc_mutex_lock(&_sc_sentinel.lock);   /* the checker may be reading it now */
     poke(p, 8);
+    _sc_mutex_unlock(&_sc_sentinel.lock);
     for (int i = 0; i < 300 && sc_test_panics() == 0; i++) _sc_sleep_ms(10);
     int found = sc_test_panics();
     sc_sentinel_stop();
