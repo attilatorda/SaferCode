@@ -1,0 +1,36 @@
+# SaferCode
+
+SaferCode is a header-only C11 library. It gives C the everyday safety that C++
+programmers take for granted: strings that know their length, memory that is
+released on every path, and errors that are found where they happen. It is plain
+C on top of `malloc`, `calloc`, `realloc` and `free`, with no dependencies.
+
+**Start here**
+
+1. [Getting started](Getting-Started): install it and write a first program
+2. [One ALLOC for every kind of memory](Context-Aware-Allocation): the main idea
+3. [Coming from C++](Coming-From-CPP): what to use instead of `std::string`,
+   destructors and the rest
+
+**Guides**
+
+| Page | Headers |
+|---|---|
+| [Context-aware allocation](Context-Aware-Allocation) | `sc_alloc.h`, `sc_arena.h` |
+| [Arenas](Arenas) | `sc_arena.h` |
+| [Strings and text](Strings) | `sc_string.h`, `sc_view.h`, `sc_string_builder.h` |
+| [Automatic clean-up](Automatic-Cleanup) | `sc_raii.h` |
+| [Finding memory errors](Finding-Memory-Errors) | `sc_sentinel.h`, `sc_panic.h`, `sc_reftracker.h` |
+| [Files and binary data](Files) | `sc_memfile.h`, `sc_file.h`, `sc_reader.h` |
+| [Logging](Logging) | `sc_log.h` |
+
+**Facts**
+
+- [Compared with plain C](Compared-With-Plain-C): what it catches, what it
+  misses, and what it costs
+- [Questions and limits](Questions-And-Limits): threads, MSVC, C23, and when not
+  to use it
+
+The [tutorials](https://github.com/attilatorda/SaferCode/tree/main/tutorials)
+build small programs step by step: a config reader, an expression evaluator and
+an HTTP request parser.

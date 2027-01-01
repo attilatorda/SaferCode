@@ -1,0 +1,39 @@
+name: Wiki
+
+# Copies docs/wiki to the GitHub wiki. Edits made on the wiki itself are replaced.
+# GitHub creates the wiki's repository when its first page is saved in the browser;
+# until then this does nothing.
+on:
+  push:
+    branches: [main]
+    paths: ["docs/wiki/**", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: wiki
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Copy the pages
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          url="https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.wiki.git"
+          if ! git clone --depth 1 "$url" wiki 2>/dev/null; then
+            echo "::notice::The wiki has no pages yet. Create the first one in the browser, then run this workflow again."
+            exit 0
+          fi
+          rm -f wiki/*.md
+          cp docs/wiki/*.md wiki/
+          cd wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || { git commit -m "Update from docs/wiki"; git push; }

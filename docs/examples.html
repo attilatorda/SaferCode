@@ -31,11 +31,16 @@
   <div class="card"><code>07_log_formatter</code> — format one log line using <code>sc_string_builder</code>.</div>
   <div class="card"><code>08_word_wrapper</code> — wrap text by width with builder appends.</div>
   <div class="card"><code>09_csv_to_json</code> — tiny CSV row to JSON line transformation.</div>
+  <div class="card"><code>10_context_alloc</code> — one function that uses the heap, an arena or the stack, as its caller wants.</div>
 
   <h2>Tutorials (tutorials/)</h2>
-  <div class="card"><code>05_config_file_reader</code> — RAII for file handling + clean early returns.</div>
-  <div class="card"><code>06_expression_evaluator</code> — arena-backed AST lifecycle.</div>
-  <div class="card"><code>07_http_request_parser</code> — combined RAII + arena + string patterns.</div>
+  <div class="card"><code>01_why_arenas</code> — many allocations, one clean-up.</div>
+  <div class="card"><code>02_raii_resource_safety</code> — clean-up that cannot be forgotten.</div>
+  <div class="card"><code>03_sentinel_debugging</code> — an overflow, a double free and a leak, found by the sentinel.</div>
+  <div class="card"><code>04_arena_pool_combo</code> — one arena for each lifetime.</div>
+  <div class="card"><code>05_config_file_reader</code> — read a file through string views and keep the settings in an arena.</div>
+  <div class="card"><code>06_expression_evaluator</code> — a syntax tree that never has to be freed node by node.</div>
+  <div class="card"><code>07_http_request_parser</code> — parse data from a stranger, with every length checked.</div>
 
   <p>Back to <a href="safercode.html">main docs</a>.</p>
 </body>

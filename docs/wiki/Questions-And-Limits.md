@@ -1,0 +1,62 @@
+# Questions and limits
+
+## Which compilers and systems?
+
+CI builds and tests every change with GCC and Clang on Linux, Clang on macOS, and
+MSVC and MinGW GCC on Windows, plus the address, undefined-behaviour and thread
+sanitizers. SaferCode needs C11.
+
+## Is it thread-safe?
+
+- `ALLOC` and `FREE` are, like `malloc`. Each thread has its own scopes.
+- The sentinel and the logger are.
+- An arena, a string, a builder or a memory file belongs to one thread at a time.
+- A reference tracker is, if you define `SC_REF_THREAD_SAFE` for the whole program.
+
+## What is different with MSVC?
+
+- The `AUTO_` macros do not compile. Use `SC_SCOPE` and `SC_FINALLY`.
+- Leave `SC_WITH_ARENA`, `SC_WITH_STACK` and the other scopes with `break`, never
+  with `return` or `goto`.
+- Use `/std:c11` or `/std:c17`.
+
+Clang on Windows behaves like GCC.
+
+## Does C23 make the strings unnecessary?
+
+No. C23 added `strdup`, `strndup`, `memccpy` and `memset_explicit`, which are
+useful, but no string that knows its length or grows. There is a
+[proposal](https://www.open-std.org/JTC1/SC22/wg14/www/docs/n3306.pdf) for a string
+buffer type.
+
+## What does a block cost?
+
+16 bytes for `ALLOC`, and 32 more plus a registry entry with the sentinel.
+`SC_ALLOC` in a release build is `malloc` with nothing added.
+
+## Can I use it in a library?
+
+Yes, with two precautions:
+
+- Memory that you keep between calls must not depend on your caller's scope. Use
+  `SC_WITH_HEAP()` or your own arena.
+- A DLL or shared library has its own copy of SaferCode's state. Free memory in the
+  same module that allocated it.
+
+## Can I mix it with malloc?
+
+Yes, as long as each pointer goes back to where it came from: `malloc` with `free`,
+`ALLOC` with `FREE`, `SC_ALLOC` with `SC_FREE`.
+
+## What does it not do?
+
+- It does not make C memory-safe. You can still index past an array or use a
+  pointer too long. Use AddressSanitizer in your tests.
+- It has no containers yet. They are planned for version 1.1.
+
+## Will updates break my code?
+
+From 1.0 on, versions follow [semantic versioning](https://semver.org). Names that
+begin with `_sc_` or `_SC_` are internal and can change at any time. The
+[changelog](https://github.com/attilatorda/SaferCode/blob/main/CHANGELOG.md) lists
+every change.
