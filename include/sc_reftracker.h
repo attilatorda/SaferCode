@@ -5,7 +5,7 @@
  * sc_reftracker.h
  * Sets every registered pointer to NULL when the object it points to goes away.
  *
- * @sc_version 0.13.0
+ * @sc_version 1.0.0
  *
  * Ported from https://github.com/attilatorda/ReferenceTracker (MIT)
  *
@@ -145,8 +145,8 @@ static inline void sc_reftracker_dump(const sc_reftracker_t *rt) {
 
 SC_HEADER_END
 
-#define SC_REFTRACKER_VERSION_MAJOR 0
-#define SC_REFTRACKER_VERSION_MINOR 13
+#define SC_REFTRACKER_VERSION_MAJOR 1
+#define SC_REFTRACKER_VERSION_MINOR 0
 #define SC_REFTRACKER_VERSION_PATCH 0
 
 #endif /* SC_REFTRACKER_H */

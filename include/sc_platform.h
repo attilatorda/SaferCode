@@ -5,7 +5,7 @@
  * sc_platform.h
  * Small portability layer shared by the other SaferCode headers.
  *
- * @sc_version 0.10.0
+ * @sc_version 1.0.0
  *
  * You normally do not include this yourself. It provides:
  *   - SC_SHARED            one copy of a global per program, from a header
@@ -217,8 +217,8 @@ static inline void _sc_atomic_store_size(volatile size_t *p, size_t v) {
 #  error "SaferCode needs GCC, Clang or MSVC"
 #endif
 
-#define SC_PLATFORM_VERSION_MAJOR 0
-#define SC_PLATFORM_VERSION_MINOR 10
+#define SC_PLATFORM_VERSION_MAJOR 1
+#define SC_PLATFORM_VERSION_MINOR 0
 #define SC_PLATFORM_VERSION_PATCH 0
 
 #endif /* SC_PLATFORM_H */

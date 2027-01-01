@@ -5,7 +5,7 @@
  * sc_sync.h
  * Mutex, condition variable and thread start/join over Win32 and pthreads.
  *
- * @sc_version 0.10.0
+ * @sc_version 1.0.0
  *
  * Internal building block for sc_sentinel.h, sc_log.h and sc_reftracker.h.
  * Mutexes and condition variables can be initialised statically, so they are
@@ -147,8 +147,8 @@ static inline void _sc_sleep_ms(unsigned ms) {
 #endif
 }
 
-#define SC_SYNC_VERSION_MAJOR 0
-#define SC_SYNC_VERSION_MINOR 10
+#define SC_SYNC_VERSION_MAJOR 1
+#define SC_SYNC_VERSION_MINOR 0
 #define SC_SYNC_VERSION_PATCH 0
 
 #endif /* SC_SYNC_H */

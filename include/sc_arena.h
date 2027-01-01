@@ -5,7 +5,7 @@
  * sc_arena.h
  * Arena allocator: many cheap allocations, freed all at once.
  *
- * @sc_version 0.13.0
+ * @sc_version 1.0.0
  *
  *   sc_arena_t arena;
  *   if (sc_arena_init(&arena, 4096) != 0) return -1;
@@ -401,8 +401,8 @@ static inline size_t sc_arena_capacity(const sc_arena_t *arena) {
 
 SC_HEADER_END
 
-#define SC_ARENA_VERSION_MAJOR 0
-#define SC_ARENA_VERSION_MINOR 13
+#define SC_ARENA_VERSION_MAJOR 1
+#define SC_ARENA_VERSION_MINOR 0
 #define SC_ARENA_VERSION_PATCH 0
 
 #endif /* SC_ARENA_H */

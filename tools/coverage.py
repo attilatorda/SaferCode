@@ -38,7 +38,12 @@ def main():
     if not notes:
         sys.exit(f"{build} has no coverage data; see the instructions in {__file__}")
 
-    # Files without .gcda never ran; their lines still count.
+    # Results from before the last build do not fit the program any more, and gcov
+    # refuses them. A file without results never ran; its lines still count.
+    for note in notes:
+        data = note.with_suffix(".gcda")
+        if data.exists() and data.stat().st_mtime < note.stat().st_mtime:
+            data.unlink()
     inputs = [p.with_suffix(".gcda") if p.with_suffix(".gcda").exists() else p for p in notes]
     hits = defaultdict(lambda: defaultdict(int))
     with ThreadPoolExecutor() as pool:

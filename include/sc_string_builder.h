@@ -5,7 +5,7 @@
  * sc_string_builder.h
  * Growable text buffer that produces an SC_String.
  *
- * @sc_version 0.13.0
+ * @sc_version 1.0.0
  *
  *   sc_string_builder_t sb;
  *   sc_sb_init(&sb, 0);
@@ -233,8 +233,8 @@ static inline SC_String *sc_string_join(const SC_String **strings, size_t count,
 
 SC_HEADER_END
 
-#define SC_STRING_BUILDER_VERSION_MAJOR 0
-#define SC_STRING_BUILDER_VERSION_MINOR 13
+#define SC_STRING_BUILDER_VERSION_MAJOR 1
+#define SC_STRING_BUILDER_VERSION_MINOR 0
 #define SC_STRING_BUILDER_VERSION_PATCH 0
 
 #endif /* SC_STRING_BUILDER_H */

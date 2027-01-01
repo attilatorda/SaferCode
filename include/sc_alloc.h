@@ -5,7 +5,7 @@
  * sc_alloc.h
  * ALLOC: one allocation macro that uses whatever memory the caller chose.
  *
- * @sc_version 0.13.1
+ * @sc_version 1.0.0
  *
  * Write a function once, with ALLOC instead of malloc:
  *
@@ -335,8 +335,8 @@ static inline size_t sc_alloc_size(void *ptr) {
     return size;
 }
 
-#define SC_ALLOC_VERSION_MAJOR 0
-#define SC_ALLOC_VERSION_MINOR 13
-#define SC_ALLOC_VERSION_PATCH 1
+#define SC_ALLOC_VERSION_MAJOR 1
+#define SC_ALLOC_VERSION_MINOR 0
+#define SC_ALLOC_VERSION_PATCH 0
 
 #endif /* SC_ALLOC_H */

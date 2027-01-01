@@ -5,7 +5,7 @@
  * sc_log.h
  * Logging to the console, a file, a TCP socket or an HTTP endpoint.
  *
- * @sc_version 0.13.0
+ * @sc_version 1.0.0
  *
  *   sc_log_init(SC_LOG_FILE, SC_LOG_INFO, "app.log");
  *   sc_log_set_fallback(SC_LOG_CONSOLE, NULL);
@@ -532,8 +532,8 @@ typedef sc_log_target_t log_target_t;
 
 SC_HEADER_END
 
-#define SC_LOG_VERSION_MAJOR 0
-#define SC_LOG_VERSION_MINOR 13
+#define SC_LOG_VERSION_MAJOR 1
+#define SC_LOG_VERSION_MINOR 0
 #define SC_LOG_VERSION_PATCH 0
 
 #endif /* SC_LOG_H */

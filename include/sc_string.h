@@ -5,7 +5,7 @@
  * sc_string.h
  * Length-prefixed string.
  *
- * @sc_version 0.13.0
+ * @sc_version 1.0.0
  *
  * Layout: struct { uint32_t length; char data[]; }
  *   - data is NOT null-terminated. Print it with "%.*s", (int)s->length, s->data.
@@ -144,8 +144,8 @@ static inline void sc_string_to_cstr(const SC_String *s, char *out, size_t out_s
 
 SC_HEADER_END
 
-#define SC_STRING_VERSION_MAJOR 0
-#define SC_STRING_VERSION_MINOR 13
+#define SC_STRING_VERSION_MAJOR 1
+#define SC_STRING_VERSION_MINOR 0
 #define SC_STRING_VERSION_PATCH 0
 
 #endif /* SC_STRING_H */

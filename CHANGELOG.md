@@ -4,10 +4,41 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.13.1] - 2027-01-01
+## [1.0.0] - 2027-01-01
 
-The first tagged release since 0.10.0. It contains everything from 0.11.0 to
-0.13.0.
+The first stable release. From now on, nothing that works with 1.0 breaks before
+2.0. Versions 0.11.0 to 0.13.1 had no release of their own, so their changes are
+listed below.
+
+### Added
+- **Installation:** `cmake --install`, `find_package(SaferCode)`, `pkg-config`, and
+  the CMake target `SaferCode::safercode`.
+- **Comparison with plain C:** `compare/` makes 15 mistakes both ways and records
+  what happens, including what SaferCode misses.
+- **Benchmarks:** `benchmarks/` measures twelve tasks against handwritten C,
+  including those where SaferCode is slower.
+- **Guides:** `docs/wiki` covers each part of the library. Every C snippet in it is
+  compiled by the tests.
+- CMake presets for debug, release and coverage builds.
+- `SC_VERSION_STRING`.
+
+### Changed
+- **The sentinel follows the build type.** The CMake option `SC_DEBUG_SENTINEL` is
+  now `AUTO`: on in Debug builds, off in others. It used to be on in all of them.
+  Set it to `ON` or `OFF` to choose yourself.
+- The string builder is about a quarter faster when it appends short pieces.
+- All seven tutorials are rewritten, with solutions that use the library.
+- The API reference made by Doxygen now contains the functions and their
+  descriptions.
+- `tools/sc_checker` says that its checks do not exist yet. It used to report
+  `PASS`.
+
+### Tested
+- The tests cover 97% of the lines in the headers. CI fails below 95%.
+- All examples and tutorials run as tests, and a small project is built against an
+  installed copy in every way described in the guide.
+
+## [0.13.1] - 2027-01-01
 
 ### Fixed
 - Optimised builds with GCC 12 or later no longer get wrong warnings about
