@@ -1,5 +1,8 @@
+# Run from the top folder of the repository: doxygen docs/Doxyfile
 PROJECT_NAME     = "SaferCode"
-PROJECT_NUMBER   = 0.13.1
+PROJECT_BRIEF    = "Memory safety building blocks for C"
+PROJECT_LOGO     = logo.png
+PROJECT_NUMBER   = 1.0.0
 
 # Keep generated docs out of source-controlled docs/.
 OUTPUT_DIRECTORY = build/docs
@@ -7,7 +10,19 @@ HTML_OUTPUT      = api
 
 INPUT            = include
 RECURSIVE        = NO
+FILTER_PATTERNS  = *.h="python docs/doxygen_filter.py"
 GENERATE_HTML    = YES
 GENERATE_LATEX   = NO
-EXTRACT_ALL      = YES
+OPTIMIZE_OUTPUT_FOR_C = YES
 QUIET            = YES
+
+# Every function in a header-only library is static.
+EXTRACT_ALL      = YES
+EXTRACT_STATIC   = YES
+# Names that begin with an underscore are internal.
+EXCLUDE_SYMBOLS  = _sc_* _SC_*
+
+MACRO_EXPANSION  = YES
+EXPAND_ONLY_PREDEF = YES
+PREDEFINED       = SC_HEADER_BEGIN= SC_HEADER_END= SC_SHARED= \
+                   "SC_PRINTF_LIKE(a,b)=" "_SC_COLD_FUNCTION=static" SC_DEBUG_SENTINEL
