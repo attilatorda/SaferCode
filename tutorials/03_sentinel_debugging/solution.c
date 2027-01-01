@@ -1,69 +1,62 @@
 /*
- * Tutorial solution: Debugging with Sentinels
- * Build:  cc -I../../include -DSC_DEBUG_SENTINEL -o solution solution.c
+ * Tutorial solution: three memory errors, found by the sentinel.
  *
- * Demonstrates the sentinel guard system for detecting memory corruption.
+ * The mistakes are made on purpose. They print a message instead of ending the
+ * program, so that one run shows all three.
  */
+#ifndef SC_DEBUG_SENTINEL
+#  define SC_DEBUG_SENTINEL   /* a real project sets this for every .c file */
+#endif
+
 #include <stdio.h>
 #include <string.h>
-#include "sc_raii.h"
 
-void demonstrate_sentinel(void) {
-    printf("\n=== Sentinel Guard Demonstration ===\n\n");
+#include "sc_alloc.h"
+#include "sc_sentinel.h"
 
-    printf("When compiled with -DSC_DEBUG_SENTINEL:\n");
-    printf("- Each allocation is wrapped with guard bytes\n");
-    printf("- Layout: [16 guard bytes][data][16 guard bytes]\n");
-    printf("- Background thread scans for corruption\n\n");
+/* The compiler would notice these mistakes itself if it could see the values. */
+static const char *const volatile input = "Attila";
 
-    /* Allocate a small buffer */
-    char *buffer = SAFE_NEW_ARRAY(char, 32);
-
-    printf("Allocated 32-byte buffer at %p\n", (void*)buffer);
-    printf("(Actually allocated: 32 + 16 + 16 = 64 bytes with guards)\n\n");
-
-    /* Safe usage: write within bounds */
-    strcpy(buffer, "Safe string");
-    printf("Safe write: '%s'\n", buffer);
-
-    /* To demonstrate overflow detection, we would uncomment:
-       strcat(buffer, " and a really long string that exceeds bounds");
-       (Don't actually do this - it will crash!)
-       Instead, the sentinel system would detect the overflow.
-    */
-
-    FREE(buffer);
-    printf("\nBuffer freed safely\n");
+static void overflow(void) {
+    const char *name = input;
+    char *copy = ALLOC(strlen(name));             /* forgot the + 1 */
+    if (!copy) return;
+    strcpy(copy, name);
+    printf("Copied \"%s\". Nothing seems to be wrong.\n", copy);
+    fflush(stdout);
+    printf("Damaged blocks: %u\n", (unsigned)sc_sentinel_check_all());
+    FREE(copy);
 }
 
-void show_allocation_info(void) {
-    printf("\n=== Allocation Pattern ===\n\n");
+static void double_free(void) {
+    char *p = SC_ALLOC(100);
+    char *volatile same = p;
+    SC_FREE(p);
+    SC_FREE(same);
+}
 
-    printf("Without sentinel (-DSC_DEBUG_SENTINEL not set):\n");
-    printf("SC_ALLOC(1000) --> malloc(1000)\n\n");
-
-    printf("With sentinel (-DSC_DEBUG_SENTINEL set):\n");
-    printf("SC_ALLOC(1000) --> sc_sentinel_alloc(1000)\n");
-    printf("                   allocates 1032 bytes total\n");
-    printf("                   wraps data with 16-byte guards\n");
-    printf("                   tracks allocation in linked list\n");
-    printf("                   returns pointer to user data\n\n");
-
-    printf("Background thread every 500ms:\n");
-    printf("1. Iterate all live allocations\n");
-    printf("2. Check guard bytes are intact\n");
-    printf("3. Report any corruption with file/line context\n");
+static void leak(void) {
+    char *p = ALLOC(100);
+    if (p) p[0] = '\0';
+    /* forgot FREE(p) */
 }
 
 int main(void) {
-    printf("Tutorial: Debugging with Sentinels\n");
-    printf("==================================\n");
+    sc_sentinel_set_mode(SC_SENTINEL_REPORT);
 
-    show_allocation_info();
-    demonstrate_sentinel();
+    printf("1. Writing one byte too many\n");
+    fflush(stdout);
+    overflow();
 
-    printf("\nKey takeaway: Compile with -DSC_DEBUG_SENTINEL to catch\n");
-    printf("buffer overflows and underflows close to when they happen.\n");
+    printf("\n2. Freeing twice\n");
+    fflush(stdout);
+    double_free();
 
-    return 0;
+    size_t before = sc_sentinel_live_blocks();
+    leak();
+    printf("\n3. Forgetting to free\nLeaked blocks: %u\n",
+           (unsigned)(sc_sentinel_live_blocks() - before));
+
+    printf("\nProblems reported: %u\n", (unsigned)sc_sentinel_error_count());
+    return sc_sentinel_error_count() == 2 ? 0 : 1;
 }

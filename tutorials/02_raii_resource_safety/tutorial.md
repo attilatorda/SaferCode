@@ -1,112 +1,83 @@
-# Tutorial: RAII Resource Safety
+# Tutorial: Clean-up That Cannot Be Forgotten
 
-## Goal
+Release files and memory on every path out of a function, as a C++ destructor
+would.
 
-Learn how to use RAII (Resource Acquisition Is Initialization) patterns in C
-to ensure resources are always cleaned up, even in the face of early returns
-or errors.
+**Uses:** `sc_raii.h`, `sc_arena.h`
 
-## Background
-
-RESOURCE ACQUISITION IS INITIALIZATION (RAII):
-- Acquire a resource when it is initialized
-- Store it in a variable with automatic cleanup
-- The resource is automatically released when the variable goes out of scope
-
-In C, this is implemented via the `__attribute__((cleanup(...)))` macro,
-available on GCC and Clang. SaferCode provides convenience macros:
-
-- `AUTO_FREE_PTR` — automatically free a heap pointer on scope exit
-- `AUTO_FILE` — automatically close a FILE*
-- `AUTO_FD` — automatically close a file descriptor (POSIX)
-- `AUTO_ARENA` — automatically destroy an arena
-
-## Step 1: The problem - manual cleanup
+## 1. The problem
 
 ```c
-void unsafe_example(const char *filename) {
-    FILE *f = fopen(filename, "r");
-    if (!f) return;  // leak: what if we return here?
-
-    char *buffer = malloc(1024);
-    if (!buffer) {
-        fclose(f);  // must manually clean up
-        return;
-    }
-
-    if (read_data(f, buffer) < 0) {
-        free(buffer);  // cleanup at every exit point
+int load(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (!f) return -1;
+    char *line = malloc(1024);
+    if (!line) return -1;              /* the file stays open */
+    if (!fgets(line, 1024, f)) {
         fclose(f);
-        return;
+        return -1;                     /* the memory is lost */
     }
-
-    process(buffer);
-
-    free(buffer);
-    fclose(f);
-}
+    ...
 ```
 
-Problems:
-- Cleanup code must be repeated at every return point
-- Easy to forget one path
-- Cleanup order matters
+Each `return` must repeat the clean-up for everything acquired so far.
 
-## Step 2: Solution - RAII with AUTO_* macros
+## 2. Automatic variables
 
 ```c
-void safe_example(const char *filename) {
-    AUTO_FILE FILE *f = fopen(filename, "r");
-    if (!f) return;  // auto-cleanup (nothing to cleanup)
-
-    AUTO_FREE_PTR char *buffer = malloc(1024);
-    if (!buffer) return;  // auto-cleanup of f happens here
-
-    if (read_data(f, buffer) < 0) {
-        return;  // auto-cleanup of both buffer and f
-    }
-
-    process(buffer);
-    // auto-cleanup happens at scope exit (no explicit free/fclose)
-}
-```
-
-Benefits:
-- Cleanup is implicit and guaranteed
-- Works at every return point automatically
-- Cleanup order is correct (LIFO)
-- No code duplication
-
-## Step 3: Prefer small scopes
-
-RAII becomes most effective when variables live in the smallest scope possible.
-
-```c
-int parse_config(const char *path) {
+int load(const char *path) {
     AUTO_FILE FILE *f = fopen(path, "r");
     if (!f) return -1;
-
-    for (;;) {
-        AUTO_FREE_PTR char *line = malloc(512);
-        if (!line) return -2;
-        if (!fgets(line, 512, f)) break;
-        /* process one line */
-    }
+    AUTO_FREE_PTR char *line = ALLOC(1024);
+    if (!line || !fgets(line, 1024, f)) return -1;
+    ...
     return 0;
 }
 ```
 
-Here, `line` is reclaimed each loop iteration, while `f` is reclaimed at function
-exit. This keeps ownership obvious and limits lifetime mistakes.
+When a variable goes out of scope, its resource is released, the last one first.
 
-## Checkpoint
+| Macro | Releases |
+|---|---|
+| `AUTO_FREE_PTR` | memory from `ALLOC`, `NEW` or a SaferCode string |
+| `SC_AUTO_FREE` | memory from `SC_ALLOC` |
+| `AUTO_FILE` | a `FILE*` |
+| `AUTO_FD`, `AUTO_DIR` | a file descriptor or a `DIR*` (Linux and macOS) |
+| `AUTO_ARENA` | an arena |
+| `AUTO_CLEANUP(func)` | anything else: calls `func(&variable)` |
 
-Before moving on, verify:
+Use `ALLOC` with `AUTO_FREE_PTR`, not `malloc`. Give a pointer a value when you
+declare it, even if it is only `NULL`.
 
-- You can remove duplicated cleanup blocks from early returns
-- You understand cleanup order (reverse declaration order)
-- You know when *not* to use RAII macros (non-GCC/Clang toolchains)
+To hand the memory to the caller, keep it from being released:
 
-## Full solution
+```c
+char *result = line;
+line = NULL;
+return result;
+```
 
-See `solution.c` in this directory.
+## 3. Microsoft's compiler
+
+The `AUTO_` macros need GCC or Clang. With MSVC they do not compile, which is
+better than leaking silently. `SC_SCOPE` works everywhere:
+
+```c
+SC_SCOPE {
+    buffer = ALLOC(64);
+    if (!buffer) SC_LEAVE;
+    ...
+} SC_FINALLY {
+    FREE(buffer);
+}
+```
+
+Leave the block with `SC_LEAVE`, not with `return`.
+
+## Try it
+
+- Remove a `FREE` from `manual_cleanup()` and build in debug mode. What does the
+  last line of the output say?
+- Return the buffer from `automatic_cleanup()` instead of printing it.
+
+The complete program is in [`solution.c`](solution.c).

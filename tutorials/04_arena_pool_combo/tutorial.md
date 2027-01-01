@@ -1,112 +1,59 @@
-# Tutorial: Arena + Pool Combination
+# Tutorial: One Arena for Each Lifetime
 
-## Goal
+A server keeps some data for as long as it runs and needs other data only while
+it answers one request. Give each kind its own arena.
 
-Learn how to combine arena allocation with "pool" semantics for efficient
-management of allocations with different lifetimes.
+**Uses:** `sc_arena.h`
 
-## Background
-
-In real programs, you often have allocations with different lifetimes:
-
-1. **Long-lived** — the main application state
-2. **Request-scoped** — created per request, all freed at once
-3. **Temporary** — working memory within a function
-
-A POOL is a small arena that you reset frequently. For example:
-
-```
-Main Arena (long-lived)
-  ├─ Application state
-  └─ ┌─────────────┐
-     │ Pool Arena  │ (reset after each request)
-     └─────────────┘
-```
-
-## Step 1: Separate arenas for different lifetimes
+## 1. Two arenas
 
 ```c
-struct AppContext {
-    sc_arena_t main;     /* Long-lived allocations */
-    sc_arena_t pool;     /* Per-request, reset frequently */
-};
-
-void process_request(AppContext *ctx) {
-    /* Allocate from main arena for permanent data */
-    Item *item = sc_arena_alloc(&ctx->main, sizeof(Item));
-    
-    /* Allocate from pool for temporary work */
-    char *temp_str = sc_arena_strdup(&ctx->pool, "temp");
-    
-    /* ... do work ... */
-    
-    /* Reset pool - all temporary allocations are gone */
-    sc_arena_reset(&ctx->pool);
-    
-    /* item is still valid (allocated from main) */
-}
+typedef struct {
+    sc_arena_t main;     /* until the program ends */
+    sc_arena_t pool;     /* until the request is answered */
+} AppContext;
 ```
 
-Benefits:
-- Permanent data stays in main
-- Temporary data disappears cleanly
-- No fragmentation issues
-- Clear lifetime semantics
-
-## Step 2: Multiple pools for different scopes
-
-You can use multiple scratch arenas for different scopes:
+## 2. Decide for each allocation how long it has to live
 
 ```c
-void process_request(AppContext *ctx) {
-    sc_arena_t request_pool;
-    sc_arena_init(&request_pool, 4096);
-    
-    /* Request-level allocations */
-    for (int i = 0; i < num_items; i++) {
-        process_item(ctx, &request_pool);
-    }
-    
-    /* Reset request pool */
-    sc_arena_reset(&request_pool);
-}
-
-void process_item(AppContext *ctx, sc_arena_t *req_pool) {
-    sc_arena_t item_pool;
-    sc_arena_init(&item_pool, 512);
-    
-    /* Item-level temporary work */
-    char *temp = sc_arena_alloc(&item_pool, 256);
-    /* ... work ... */
-    
-    sc_arena_reset(&item_pool);  /* Done with this item */
-}
+Item *item  = sc_arena_alloc(&ctx->main, sizeof(Item));
+char *temp1 = sc_arena_strdup(&ctx->pool, "Temporary string 1");
 ```
 
-This gives you fine-grained control over memory lifetime.
+Check both for `NULL`, as with `malloc`.
 
-## Step 3: Make lifetime boundaries explicit
+## 3. Reset after every request
 
-When combining arenas, define exactly where each one resets:
+```c
+sc_arena_reset(&ctx->pool);
+```
 
-- **Application arena**: reset only on shutdown/reload
-- **Request arena**: reset after each request/job
-- **Scratch/item arena**: reset inside tight loops
+`temp1` is gone and `item` is still there. The pool keeps its memory, even if it
+had to grow, so after a few requests the program stops asking the system for
+more.
 
-This removes ambiguity about ownership and prevents accidental retention of
-temporary buffers in long-lived memory.
+## 4. Functions that should not know
 
-## Common mistakes to avoid
+`process_request` has to know both arenas. A helper function should not have to.
+Let it use `ALLOC`, and choose the arena where you call it:
 
-1. Returning pointers from a short-lived pool
-2. Storing request-local pointers in global/app structures
-3. Forgetting to reset a frequently reused pool
+```c
+SC_WITH_ARENA(&ctx->pool) { line = format_line(item); }
+```
 
-## Checkpoint
+[Tutorial 6](../06_expression_evaluator/tutorial.md) builds on that.
 
-Before moving on, verify you can trace each pointer to the arena that owns it,
-and identify exactly where that arena is reset or destroyed.
+## The one rule
 
-## Full solution
+Never store a pointer to short-lived memory in something that lives longer. An
+`Item` in `main` must not point to a string in `pool`. If it has to keep the
+string, copy it: `sc_arena_strdup(&ctx->main, temp1)`.
 
-See `solution.c` in this directory.
+## Try it
+
+- Add a third arena that is reset after every item within a request.
+- Print `sc_arena_capacity(&ctx.pool)` after each request. When does it stop
+  growing?
+
+The complete program is in [`solution.c`](solution.c).

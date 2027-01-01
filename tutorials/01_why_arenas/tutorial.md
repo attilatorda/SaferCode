@@ -1,113 +1,64 @@
 # Tutorial: Why Arenas?
 
-## Goal
+Allocate a hundred things, free them with one call.
 
-Understand why arena allocators are useful for performance and simplicity.
-Learn how arenas simplify memory management compared to individual malloc/free.
+**Uses:** `sc_arena.h`
 
-## Background
-
-Memory allocation is expensive. Each `malloc()` call:
-1. Acquires a lock on the heap
-2. Searches for a free block
-3. Updates metadata
-4. Updates bookkeeping (often slow)
-
-Each `free()` call:
-1. Acquires a lock
-2. Merges with adjacent blocks
-3. Updates the free list
-
-When you have many allocations with a common lifetime, doing this 
-O(n) times is wasteful. **Arenas** let you allocate O(n) objects but 
-free them all in O(1).
-
-## Step 1: Traditional approach (many malloc/free calls)
+## 1. The usual way
 
 ```c
-void process_items(int count) {
-    int *items = malloc(count * sizeof(int));
-    if (!items) return;
-
-    char **labels = malloc(count * sizeof(char*));
-    if (!labels) { free(items); return; }
-
-    for (int i = 0; i < count; i++) {
-        items[i] = i * 2;
-        labels[i] = malloc(32);
-        if (!labels[i]) { /* cleanup needed */ }
-        snprintf(labels[i], 32, "Item %d", i);
-    }
-
-    // ... do work ...
-
-    // Cleanup: O(count) free calls
-    for (int i = 0; i < count; i++) {
-        free(labels[i]);
-    }
-    free(labels);
-    free(items);
-}
+int   *items  = malloc(count * sizeof *items);
+char **labels = calloc(count, sizeof *labels);
+for (int i = 0; i < count; i++) labels[i] = malloc(32);
 ```
 
-Problems:
-- Error handling becomes complex
-- O(count) cleanup calls
-- Many lock acquisitions
-- Fragmentation risk
+Every one of these calls can fail, and each needs its own `free`. If the
+fiftieth label fails, you have to free forty-nine labels and two arrays, in code
+that almost never runs and that nobody has tested. This is where C programs leak.
 
-## Step 2: Arena approach (one reset)
+## 2. With an arena
 
 ```c
-void process_items_arena(int count) {
-    sc_arena_t arena;
-    sc_arena_init(&arena, 4096);  // allocate once
+sc_arena_t arena;
+if (sc_arena_init(&arena, 4096) != 0) return;
 
-    // Allocate everything from the arena
-    int *items = sc_arena_alloc(&arena, count * sizeof(int));
-    char **labels = sc_arena_alloc(&arena, count * sizeof(char*));
+int   *items  = SC_ARENA_NEW_ARRAY(&arena, int, count);
+char **labels = SC_ARENA_NEW_ARRAY(&arena, char*, count);
+for (int i = 0; i < count; i++) labels[i] = sc_arena_alloc(&arena, 32);
 
-    for (int i = 0; i < count; i++) {
-        items[i] = i * 2;
-        labels[i] = sc_arena_alloc(&arena, 32);  // no error handling needed
-        snprintf(labels[i], 32, "Item %d", i);
-    }
-
-    // ... do work ...
-
-    // Cleanup: O(1) reset
-    sc_arena_reset(&arena);
-    sc_arena_destroy(&arena);
-}
+sc_arena_destroy(&arena);
 ```
 
-Benefits:
-- Simple error handling (arena will grow if needed)
-- O(1) cleanup
-- One or two lock acquisitions total
-- Greatly reduced fragmentation pressure
+An arena hands out memory from a large block, one piece after the other. There is
+nothing to search and no header per piece to maintain, which makes it fast. And
+because everything ends together, success and failure share the same clean-up: one
+`sc_arena_destroy`.
 
-## Step 3: Compare both styles in practice
+You still have to check for `NULL`. An arena takes a new block when one is full,
+and the system can refuse it.
 
-Try implementing the same small workload both ways:
+## 3. Pointers stay valid
 
-1. Allocate `N` labels and values with `malloc/free`
-2. Allocate the same set from an arena
-3. Measure runtime for multiple repetitions
+A growing arena adds blocks. It never moves what it has already given you, so a
+pointer into an arena is good until you reset or destroy the arena.
 
-Even for medium `N`, the arena version will usually be easier to reason about,
-and often faster because cleanup is one reset instead of `N` individual frees.
+## 4. Reset or destroy?
 
-## Checkpoint
+- `sc_arena_reset` throws the content away and keeps the memory for the next
+  round. Use it inside a loop.
+- `sc_arena_destroy` gives the memory back to the system.
 
-Before continuing, verify you can answer:
+## When not to use one
 
-- When is an arena a bad fit? (mixed/random object lifetimes)
-- Why does reset make cleanup O(1)?
-- What ownership rule keeps arena code safe?
+If objects live for different lengths of time, an arena holds on to all of them
+until the last one is done. Use `ALLOC` and `FREE` for those.
 
-If those are clear, open `solution.c` and compare your implementation.
+## Try it
 
-## Full solution
+- Start with an arena of 64 bytes. Does the program still work? Print
+  `sc_arena_capacity` at the end.
+- Write the error handling of the `malloc` version yourself before you look at
+  the solution.
 
-See `solution.c` in this directory.
+The complete program is in [`solution.c`](solution.c). It does the same work both
+ways.

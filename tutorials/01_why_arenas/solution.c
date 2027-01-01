@@ -1,6 +1,5 @@
 /*
  * Tutorial solution: Why Arenas?
- * Build:  cc -I../../include -o solution solution.c
  *
  * This solution shows how arenas simplify memory management.
  */

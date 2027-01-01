@@ -1,6 +1,5 @@
 /*
- * Tutorial solution: Arena + Pool Combination
- * Build:  cc -I../../include -o solution solution.c
+ * Tutorial solution: one arena for each lifetime
  *
  * Demonstrates combining permanent and temporary arenas.
  */
@@ -57,8 +56,8 @@ void process_request(AppContext *ctx, int request_id) {
 }
 
 int main(void) {
-    printf("Tutorial: Arena + Pool Combination\n");
-    printf("==================================\n");
+    printf("Tutorial: One Arena for Each Lifetime\n");
+    printf("=====================================\n");
 
     /* Create application context */
     AppContext ctx;

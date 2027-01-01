@@ -1,88 +1,78 @@
-# Tutorial: Debugging with Sentinels
+# Tutorial: Find Memory Errors With the Sentinel
 
-## Goal
+Let the program tell you which allocation was overrun, and where it was made.
 
-Learn how the SaferCode sentinel system detects memory corruption by
-wrapping allocations with guard regions ("redzones").
+**Uses:** `sc_sentinel.h`, `sc_alloc.h`
 
-## Background
-
-MEMORY CORRUPTION is hard to debug:
-- A buffer overflow in function A might crash in function B
-- The crash site tells you where the symptom is, not the cause
-- By the time the error is detected, the corrupted memory is long gone
-
-THE SENTINEL SOLUTION:
-1. Wrap each allocation with guard bytes (redzones)
-2. Periodically scan all live allocations for corruption
-3. Catch the corruption close to where it happens
-4. Report the exact allocation that was corrupted
-
-## Step 1: Enable sentinel mode
-
-When compiling with `-DSC_DEBUG_SENTINEL`, all `SC_ALLOC`/`SC_REALLOC`/`SC_FREE`
-operations go through the sentinel allocator:
-
-```bash
-cc -I../../include -DSC_DEBUG_SENTINEL -o program program.c
-```
-
-The sentinel allocator adds guard bytes before and after user data:
-
-```
-[GUARD][user data][GUARD]
- 16 bytes  actual   16 bytes  (configurable)
-```
-
-A background thread scans allocations and detects corruption.
-
-## Step 2: Catching buffer overflow
+## 1. A bug that seems to work
 
 ```c
-/* Buggy code: write beyond array bounds */
-void buggy_function(void) {
-    char *str = SAFE_NEW_ARRAY(char, 16);  /* 16 bytes only */
-    
-    strcpy(str, "This string is way too long");  /* overflow! */
-    /* With sentinel enabled, the background thread will detect
-       corruption of the guard bytes and abort with a message. */
-    
-    SC_FREE(str);
-}
+char *copy = ALLOC(strlen(name));      /* forgot the + 1 */
+strcpy(copy, name);
 ```
 
-Without sentinel, the overflow might silently corrupt heap metadata.
-With sentinel, it's caught and reported immediately.
+This writes one byte too many. Usually nothing happens, until the day it breaks
+something unrelated.
 
-## Step 3: Add explicit validation checkpoints
+## 2. Turn the sentinel on
 
-In debug sessions, trigger checks at points where corruption is likely to occur:
+Define `SC_DEBUG_SENTINEL` for the whole program. With CMake, debug builds do it
+for you; otherwise pass `-DSC_DEBUG_SENTINEL` for every `.c` file. No other change
+is needed.
+
+Every block now has guard bytes on both sides:
+
+```
+[ 16 guard bytes ][ your data ][ 16 guard bytes ]
+```
+
+They are checked when the block is freed or resized. The message names the line
+that allocated it:
+
+```
+[SC_SENTINEL] OVERFLOW at block size 22, address 0000021f, allocated at solution.c:22
+```
+
+The size includes the 16 bytes with which `ALLOC` remembers the owner.
+
+## 3. Check earlier
+
+The guards say *that* something went wrong, not *when*. Narrow it down with
+checks between the suspects:
 
 ```c
-void process_payload(const char *input) {
-    char *buf = SC_ALLOC(128);
-    if (!buf) return;
-
-    /* copy/parse user data ... */
-
-    /* Optional: force a sweep in strategic places (if exposed in your build) */
-    /* sc_sentinel_check_all(); */
-
-    SC_FREE(buf);
-}
+load_names();
+sc_sentinel_check_all();               /* still fine? */
+sort_names();
+sc_sentinel_check_all();
 ```
 
-Even if you do not call explicit checks, the periodic background scanner catches
-most errors early. Manual checkpoints are useful during tight fuzz/debug loops.
+`sc_sentinel_start()` does the same twice a second, in the background.
 
-## Checkpoint
+## 4. Stop or continue
 
-Before continuing:
+By default a problem ends the program at once, so a debugger shows the place.
+`sc_sentinel_set_mode(SC_SENTINEL_REPORT)` prints the message and goes on. The
+solution uses that to show three bugs in one run.
 
-- Build once with `-DSC_DEBUG_SENTINEL` and once without it
-- Confirm debug build catches at least one intentional overflow
-- Confirm release build runs with no sentinel overhead
+## 5. Find leaks
 
-## Full solution
+`sc_sentinel_live_blocks()` is the number of blocks that were not freed. Compare
+it before and after a piece of work.
 
-See `solution.c` in this directory.
+## What it cannot see
+
+- reading outside a block
+- a write that jumps over the guard bytes
+- using memory after it was freed
+
+Use AddressSanitizer (`-fsanitize=address`) for these. It works together with the
+sentinel. The sentinel is the better choice where AddressSanitizer is not
+available, such as MinGW, or too slow to leave switched on.
+
+## Try it
+
+- Delete the call to `sc_sentinel_set_mode`. How does the program end?
+- Write to `copy[40]` instead. Is it found?
+
+The complete program is in [`solution.c`](solution.c).
