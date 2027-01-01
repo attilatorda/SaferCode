@@ -54,7 +54,9 @@ See [`examples/10_context_alloc`](examples/10_context_alloc).
 - **Cross-platform logging** (`sc_log.h`) with console, file, TCP, HTTP (REST-style), and fallback targets
 - **Reference tracker** (`sc_reftracker.h`) to null tracked pointers on object teardown
 - **Panic helper** (`sc_panic.h`)
-- **Memory file abstraction** (`sc_memfile.h`) with in-memory/classic/fallback modes
+- **Memory files** (`sc_memfile.h`): one file interface for in-memory, write-back, memory-mapped and ordinary files
+- **Crash-safe file operations** (`sc_file.h`): atomic save, sync, and a lock between processes
+- **Bounds-checked binary reader** (`sc_reader.h`)
 - **Version helpers** (`sc_version.h`)
 
 ## Build and test

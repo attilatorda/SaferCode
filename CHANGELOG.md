@@ -4,6 +4,46 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] - 2027-01-01
+
+Files that survive a crash, and text that grows inside an arena. Much of this was
+first written for the HashDB database and now lives here.
+
+### Added
+- **Memfile:** `SC_MEMFILE_MAPPED`, a read-only, memory-mapped mode that opens a
+  file of any size at once. The file can be replaced while it is mapped.
+- **Memfile:** `sc_memfile_load` (the file must exist), `sc_memfile_map`,
+  `sc_memfile_create` (a file that exists only in memory) and
+  `sc_memfile_save_as` (write the content to any path, atomically).
+- **Memfile:** `sc_memfile_sync`, `sc_memfile_truncate`, `sc_memfile_reserve`,
+  `sc_memfile_printf`, `sc_memfile_gets` and `sc_memfile_is_open`.
+- `sc_file.h`: `sc_file_save`, `sc_file_replace`, `sc_file_sync`,
+  `sc_file_sync_dir`, `sc_file_truncate`, `sc_file_exists`, `sc_file_size`, and
+  `sc_file_lock` for a lock between processes that a crash cannot leave behind.
+- `sc_reader.h`: bounds-checked reading of binary data. A wrong length in the
+  input can not cause a read past the end.
+- **Strings:** `sc_string_concat`, `sc_string_append`, `sc_cstr_concat` and
+  `sc_cstr_append`. In an arena the newest string grows in place.
+- **String builder:** `sc_sb_append_u8` to `sc_sb_append_u64` for binary data.
+- **Arena:** `sc_arena_realloc`, for memory from `sc_arena_alloc`.
+- `SC_CHECK(condition, message)`: an assertion that is also active in release
+  builds.
+
+### Changed behaviour
+- Opening a file that does not exist returns `SC_MEMFILE_OPEN_NOT_FOUND` in
+  `SC_MEMFILE_CLASSIC` mode. It used to be `SC_MEMFILE_OPEN_IO_ERROR`.
+- `sc_memfile_seek` and `sc_memfile_tell` use `int64_t`, so files over 2 GB work
+  on Windows.
+- `sc_arena_strdup` returns an `ALLOC` block (16 bytes more), so that the string
+  can be resized.
+
+### Fixed
+- **Memfile:** on Linux and macOS a saved file could lose its new name in a power
+  failure, because the directory was not synced.
+- **Memfile:** on Windows, saving waits up to a second if another program, such as
+  a virus scanner, has the file open. It used to fail at once.
+- Examples and tutorials check every allocation.
+
 ## [0.11.0] - 2027-01-01
 
 Write a function once with `ALLOC`; its caller decides whether the memory comes
