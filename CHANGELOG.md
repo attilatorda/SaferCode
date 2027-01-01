@@ -4,6 +4,17 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.1] - 2027-01-01
+
+The first tagged release since 0.10.0. It contains everything from 0.11.0 to
+0.13.0.
+
+### Fixed
+- Optimised builds with GCC 12 or later no longer get wrong warnings about
+  dangling pointers and sizes from `SC_WITH_ARENA`, `SC_WITH_STACK`,
+  `sc_view_replace` and `sc_view_line`.
+- CMake notices a new version number in an existing build directory.
+
 ## [0.13.0] - 2027-01-01
 
 String views: search, split, trim and parse text without copying it, as with
