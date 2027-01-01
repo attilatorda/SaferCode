@@ -5,7 +5,7 @@
  * sc_arena.h
  * Arena allocator: many cheap allocations, freed all at once.
  *
- * @sc_version 0.11.0
+ * @sc_version 0.12.0
  *
  *   sc_arena_t arena;
  *   if (sc_arena_init(&arena, 4096) != 0) return -1;
@@ -261,15 +261,51 @@ static inline void *sc_arena_alloc_array(sc_arena_t *arena, size_t count, size_t
     return sc_arena_alloc(arena, total);
 }
 
+/* True if the block is the last thing allocated in the current buffer. */
+static inline int _sc_arena_is_newest(const sc_arena_t *arena, const void *block, size_t size) {
+    uintptr_t end = (uintptr_t)block + size;
+    return arena->buffer && size <= arena->offset
+        && end == (uintptr_t)arena->buffer + arena->offset;
+}
+
+static inline void *_sc_arena_resize(sc_arena_t *arena, void *block, size_t old_size,
+                                     size_t new_size, size_t align) {
+    if (_sc_arena_is_newest(arena, block, old_size)) {
+        size_t start = arena->offset - old_size;
+        if (new_size <= arena->capacity - start) {
+            arena->offset = start + new_size;
+            return block;
+        }
+    } else if (new_size <= old_size) {
+        return block;
+    }
+    void *moved = sc_arena_alloc_aligned(arena, new_size, align);
+    if (moved) memcpy(moved, block, old_size < new_size ? old_size : new_size);
+    return moved;
+}
+
+/* Resize memory from sc_arena_alloc(), which does not record its size, so you
+ * have to pass it. (REALLOC does the same for memory from ALLOC and knows the
+ * size.) The newest allocation grows in place; any other is copied. NULL on
+ * failure, and the old memory then stays valid. */
+static inline void *sc_arena_realloc(sc_arena_t *arena, void *ptr, size_t old_size,
+                                     size_t new_size) {
+    if (!arena || new_size == 0) return NULL;
+    if (!ptr) return sc_arena_alloc(arena, new_size);
+    return _sc_arena_resize(arena, ptr, old_size, new_size, SC_ARENA_DEFAULT_ALIGNMENT);
+}
+
 #define SC_ARENA_NEW(arena, type) \
     ((type*)sc_arena_alloc((arena), sizeof(type)))
 #define SC_ARENA_NEW_ARRAY(arena, type, count) \
     ((type*)sc_arena_alloc_array((arena), (count), sizeof(type)))
 
+/* Copies of strings. They are ALLOC blocks, so REALLOC, sc_cstr_append() and
+ * sc_string_append() can extend them later. */
 static inline char *sc_arena_strdup(sc_arena_t *arena, const char *s) {
-    if (!s) return NULL;
+    if (!arena || !s) return NULL;
     size_t len = strlen(s) + 1;
-    char *p = (char*)sc_arena_alloc(arena, len);
+    char *p = (char*)SC_ALLOC_FROM(&arena->allocator, len);
     if (p) memcpy(p, s, len);
     return p;
 }
@@ -295,28 +331,10 @@ static inline void *_sc_arena_op_alloc(sc_allocator_t *self, size_t size, int ze
     return p;
 }
 
-/* True if the block is the last thing allocated in the current buffer. */
-static inline int _sc_arena_is_newest(const sc_arena_t *arena, const void *block, size_t size) {
-    uintptr_t end = (uintptr_t)block + size;
-    return arena->buffer && size <= arena->offset
-        && end == (uintptr_t)arena->buffer + arena->offset;
-}
-
 static inline void *_sc_arena_op_resize(sc_allocator_t *self, void *block, size_t old_size,
                                         size_t new_size, const char *file, int line) {
-    sc_arena_t *arena = (sc_arena_t*)(void*)self;
-    if (_sc_arena_is_newest(arena, block, old_size)) {
-        size_t start = arena->offset - old_size;
-        if (new_size <= arena->capacity - start) {
-            arena->offset = start + new_size;
-            return block;
-        }
-    } else if (new_size <= old_size) {
-        return block;
-    }
-    void *moved = _sc_arena_op_alloc(self, new_size, 0, file, line);
-    if (moved) memcpy(moved, block, old_size < new_size ? old_size : new_size);
-    return moved;
+    (void)file; (void)line;
+    return _sc_arena_resize((sc_arena_t*)(void*)self, block, old_size, new_size, 16);
 }
 
 static inline void _sc_arena_op_release(sc_allocator_t *self, void *block, size_t size,
@@ -382,7 +400,7 @@ static inline size_t sc_arena_capacity(const sc_arena_t *arena) {
 SC_HEADER_END
 
 #define SC_ARENA_VERSION_MAJOR 0
-#define SC_ARENA_VERSION_MINOR 11
+#define SC_ARENA_VERSION_MINOR 12
 #define SC_ARENA_VERSION_PATCH 0
 
 #endif /* SC_ARENA_H */

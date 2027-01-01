@@ -5,7 +5,7 @@
  * sc_string_builder.h
  * Growable text buffer that produces an SC_String.
  *
- * @sc_version 0.11.0
+ * @sc_version 0.12.0
  *
  *   sc_string_builder_t sb;
  *   sc_sb_init(&sb, 0);
@@ -152,6 +152,17 @@ static inline int sc_sb_append_string(sc_string_builder_t *sb, const SC_String *
     return sc_sb_append(sb, s->data, s->length);
 }
 
+/* Binary data: little-endian integers, to be read with sc_reader.h. */
+static inline int _sc_sb_append_uint(sc_string_builder_t *sb, uint64_t v, unsigned width) {
+    char bytes[8];
+    for (unsigned i = 0; i < width; i++) bytes[i] = (char)(unsigned char)(v >> (8 * i) & 0xFF);
+    return sc_sb_append(sb, bytes, width);
+}
+static inline int sc_sb_append_u8(sc_string_builder_t *sb, uint8_t v)   { return _sc_sb_append_uint(sb, v, 1); }
+static inline int sc_sb_append_u16(sc_string_builder_t *sb, uint16_t v) { return _sc_sb_append_uint(sb, v, 2); }
+static inline int sc_sb_append_u32(sc_string_builder_t *sb, uint32_t v) { return _sc_sb_append_uint(sb, v, 4); }
+static inline int sc_sb_append_u64(sc_string_builder_t *sb, uint64_t v) { return _sc_sb_append_uint(sb, v, 8); }
+
 /* Returns the number of bytes appended, or -1. */
 SC_PRINTF_LIKE(2, 3)
 static inline int sc_sb_append_printf(sc_string_builder_t *sb, const char *fmt, ...) {
@@ -212,7 +223,7 @@ static inline SC_String *sc_string_join(const SC_String **strings, size_t count,
 SC_HEADER_END
 
 #define SC_STRING_BUILDER_VERSION_MAJOR 0
-#define SC_STRING_BUILDER_VERSION_MINOR 11
+#define SC_STRING_BUILDER_VERSION_MINOR 12
 #define SC_STRING_BUILDER_VERSION_PATCH 0
 
 #endif /* SC_STRING_BUILDER_H */

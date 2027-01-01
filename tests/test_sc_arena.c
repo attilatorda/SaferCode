@@ -168,6 +168,59 @@ TEST(arena_copies_of_data) {
     sc_arena_destroy(&a);
     PASS();
 }
+TEST(arena_realloc) {
+    sc_arena_t a;
+    ASSERT_INT(0, sc_arena_init(&a, 128));
+    char *p = (char*)sc_arena_realloc(&a, NULL, 0, 10);
+    ASSERT(p != NULL);
+    memcpy(p, "123456789", 10);
+    ASSERT(sc_arena_realloc(&a, p, 10, 100) == p);       /* in place */
+    ASSERT_INT(100, sc_arena_used(&a));
+    ASSERT(sc_arena_realloc(&a, p, 100, 20) == p);
+    ASSERT_INT(20, sc_arena_used(&a));
+    ASSERT(sc_arena_alloc(&a, 8) != NULL);
+    ASSERT(sc_arena_realloc(&a, p, 20, 10) == p);
+    char *moved = (char*)sc_arena_realloc(&a, p, 10, 40);
+    ASSERT(moved && moved != p);
+    ASSERT_STR("123456789", moved);
+    char *far_away = (char*)sc_arena_realloc(&a, moved, 40, 5000);
+    ASSERT_STR("123456789", far_away);
+    ASSERT(sc_arena_realloc(&a, far_away, 5000, SIZE_MAX) == NULL);
+    ASSERT(sc_arena_realloc(&a, far_away, 5000, 0) == NULL);
+    ASSERT(sc_arena_realloc(NULL, far_away, 5000, 1) == NULL);
+    sc_arena_destroy(&a);
+    PASS();
+}
+/* Text that grows in an arena stays where it is and leaves nothing behind. */
+TEST(arena_strings_grow_in_place) {
+    sc_arena_t a;
+    ASSERT_INT(0, sc_arena_init(&a, 8192));
+    long before = sc_test_live_allocs();
+    SC_WITH_ARENA(&a) {
+        SC_String *s = sc_string_from_cstr("x"), *first = s;
+        for (int i = 0; i < 1000; i++) ASSERT_INT(0, sc_string_append(&s, "abc", 3));
+        ASSERT(s == first);
+        ASSERT_INT(3001, s->length);
+        ASSERT_INT(16 + sizeof(SC_String) + 3001, sc_arena_used(&a));
+
+        char *c = sc_arena_strdup(&a, "path"), *start = c;
+        ASSERT_INT(0, sc_cstr_append(&c, "/to"));
+        ASSERT_INT(0, sc_cstr_append(&c, "/file"));
+        ASSERT(c == start);
+        ASSERT_STR("path/to/file", c);
+
+        /* s is not the newest any more: it is copied, and still correct. */
+        ASSERT_INT(0, sc_string_append(&s, "END", 3));
+        ASSERT(s != first && memcmp(s->data + 2998, "abcEND", 6) == 0);
+        /* Too big for this block: the arena adds another one. */
+        for (int i = 0; i < 4000; i++) ASSERT_INT(0, sc_string_append(&s, "0123456789", 10));
+        ASSERT_INT(43004, s->length);
+        ASSERT(memcmp(s->data, "xabcabc", 7) == 0);
+    }
+    ASSERT(sc_test_live_allocs() > before);
+    sc_arena_destroy(&a);
+    PASS();
+}
 #if SC_RAII_SUPPORTED
 TEST(arena_auto_cleanup) {
     {
@@ -190,6 +243,8 @@ void arena_suite(void) {
     RUN_TEST(arena_null_arguments);
     RUN_TEST(arena_out_of_memory);
     RUN_TEST(arena_copies_of_data);
+    RUN_TEST(arena_realloc);
+    RUN_TEST(arena_strings_grow_in_place);
 #if SC_RAII_SUPPORTED
     RUN_TEST(arena_auto_cleanup);
 #endif

@@ -78,7 +78,18 @@ TEST(panic_inside_the_hook_does_not_recurse) {
     ASSERT_CONTAINS(out, "[SC PANIC] panic inside the hook");
     PASS();
 }
+TEST(check_is_active_in_every_build) {
+    int evaluated = 0;
+    SC_CHECK(++evaluated == 1, "fine");
+    ASSERT_INT(1, evaluated);
+    ASSERT(sc_test_run_child("failed_check", out, sizeof out) != 0);
+    ASSERT_CONTAINS(out, "the impossible happened (one + 1 == 3) at ");
+    ASSERT_CONTAINS(out, "test_children.c:");
+    ASSERT(strstr(out, "survived") == NULL);
+    PASS();
+}
 void panic_suite(void) {
+    RUN_TEST(check_is_active_in_every_build);
     RUN_TEST(panic_has_a_default_handler);
     RUN_TEST(panic_calls_the_custom_handler);
     RUN_TEST(panic_null_restores_the_default);

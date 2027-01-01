@@ -5,7 +5,7 @@
  * sc_panic.h
  * Configurable fatal error handler for SaferCode.
  *
- * @sc_version 0.10.0
+ * @sc_version 0.12.0
  *
  * SaferCode calls SC_PANIC() when it cannot continue safely: corrupted guard
  * bytes, an invalid free, or a failed SAFE_NEW. By default that prints the
@@ -104,8 +104,20 @@ static inline void sc_panicf(const char *fmt, ...) {
 
 #define SC_PANIC(msg) sc_panic(msg)
 
+/* Like assert(), but also in release builds. For states that only a bug or
+ * overwritten memory can produce. Always ends the program if cond is false,
+ * even when the panic handler returns. */
+#define SC_CHECK(cond, what) \
+    ((cond) ? (void)0 : _sc_check_failed((what), #cond, __FILE__, __LINE__))
+
+static inline _Noreturn void _sc_check_failed(const char *what, const char *cond,
+                                              const char *file, int line) {
+    sc_panicf("%s (%s) at %s:%d", what ? what : "check failed", cond, file, line);
+    abort();
+}
+
 #define SC_PANIC_VERSION_MAJOR 0
-#define SC_PANIC_VERSION_MINOR 10
+#define SC_PANIC_VERSION_MINOR 12
 #define SC_PANIC_VERSION_PATCH 0
 
 #endif /* SC_PANIC_H */

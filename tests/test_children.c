@@ -1,6 +1,7 @@
 /* Functions that are expected to end the process. See sc_test_run_child(). */
 #include "sc_test.h"
 #include "sc_arena.h"
+#include "sc_file.h"
 #include "sc_panic.h"
 #include "sc_raii.h"
 
@@ -24,6 +25,20 @@ static void child_overflow(void) {
     SC_FREE(p);
     puts("survived");
 }
+static void returning_handler(const char *msg) { fprintf(stderr, "%s\n", msg); fflush(stderr); }
+static void child_failed_check(void) {
+    sc_set_panic_handler(returning_handler);
+    volatile int one = 1;
+    SC_CHECK(one + 1 == 3, "the impossible happened");
+    puts("survived");
+}
+static void child_take_lock(void) {
+    sc_file_lock_t lock;
+    int rc = sc_file_lock(&lock, "file_lock2.tmp");
+    puts(rc == SC_FILE_LOCKED ? "locked" : rc == SC_FILE_OK ? "got it" : "error");
+    fflush(stdout);
+    if (rc == SC_FILE_OK) abort();
+}
 static void child_context_double_free(void) {
     char *p = (char*)ALLOC(8);
     FREE(p);
@@ -46,6 +61,8 @@ int run_child_function(const char *name) {
         { "safe_new_overflow", child_safe_new_overflow },
         { "overflow", child_overflow },
         { "double_free", child_double_free },
+        { "failed_check", child_failed_check },
+        { "take_lock", child_take_lock },
         { "context_double_free", child_context_double_free },
     };
     for (size_t i = 0; i < sizeof children / sizeof children[0]; i++) {

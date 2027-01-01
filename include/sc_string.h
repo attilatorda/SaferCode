@@ -5,7 +5,7 @@
  * sc_string.h
  * Length-prefixed string.
  *
- * @sc_version 0.11.0
+ * @sc_version 0.12.0
  *
  * Layout: struct { uint32_t length; char data[]; }
  *   - data is NOT null-terminated. Print it with "%.*s", (int)s->length, s->data.
@@ -55,6 +55,63 @@ static inline SC_String *sc_string_clone(const SC_String *src) {
     return src ? sc_string_new(src->data, src->length) : NULL;
 }
 
+/* a followed by b. NULL counts as empty. */
+static inline SC_String *sc_string_concat(const SC_String *a, const SC_String *b) {
+    uint32_t la = a ? a->length : 0, lb = b ? b->length : 0;
+    if (lb > UINT32_MAX - la) return NULL;
+    SC_String *s = sc_string_new(NULL, la + lb);
+    if (!s) return NULL;
+    if (la > 0) memcpy(s->data, a->data, la);
+    if (lb > 0) memcpy(s->data + la, b->data, lb);
+    return s;
+}
+
+/* The same for C strings, e.g. to build a path. Release with FREE. */
+static inline char *sc_cstr_concat(const char *a, const char *b) {
+    size_t la = a ? strlen(a) : 0, lb = b ? strlen(b) : 0, total;
+    if (sc_size_add(la, lb, &total) != 0 || sc_size_add(total, 1, &total) != 0) return NULL;
+    char *s = (char*)SC_CTX_ALLOC(total);
+    if (!s) return NULL;
+    if (la > 0) memcpy(s, a, la);
+    if (lb > 0) memcpy(s + la, b, lb);
+    s[la + lb] = '\0';
+    return s;
+}
+
+/* Append to *s, which may be NULL. *s moves if it cannot grow where it is; the
+ * newest string in an arena grows in place. The data may be part of *s itself.
+ * Returns 0, or -1 and leaves *s as it was. For many small pieces use
+ * sc_string_builder.h, which does not resize every time. */
+static inline int sc_string_append(SC_String **s, const char *data, size_t len) {
+    if (!s || (!data && len > 0)) return -1;
+    uint32_t old = *s ? (*s)->length : 0;
+    size_t total, inside = SIZE_MAX;
+    if (len > UINT32_MAX - old || sc_size_add(sizeof(SC_String) + old, len, &total) != 0) return -1;
+    if (old > 0 && (uintptr_t)data - (uintptr_t)(*s)->data < old)
+        inside = (size_t)((uintptr_t)data - (uintptr_t)(*s)->data);
+    SC_String *bigger = (SC_String*)SC_CTX_REALLOC(*s, total);
+    if (!bigger) return -1;
+    if (len > 0) memmove(bigger->data + old, inside == SIZE_MAX ? data : bigger->data + inside, len);
+    bigger->length = old + (uint32_t)len;
+    *s = bigger;
+    return 0;
+}
+
+/* The same for a C string that came from ALLOC, or NULL. */
+static inline int sc_cstr_append(char **s, const char *more) {
+    if (!s || !more) return -1;
+    size_t old = *s ? strlen(*s) : 0, len = strlen(more), total, inside = SIZE_MAX;
+    if (sc_size_add(old, len, &total) != 0 || sc_size_add(total, 1, &total) != 0) return -1;
+    if (*s && (uintptr_t)more - (uintptr_t)*s <= old)
+        inside = (size_t)((uintptr_t)more - (uintptr_t)*s);
+    char *bigger = (char*)SC_CTX_REALLOC(*s, total);
+    if (!bigger) return -1;
+    if (len > 0) memmove(bigger + old, inside == SIZE_MAX ? more : bigger + inside, len);
+    bigger[old + len] = '\0';
+    *s = bigger;
+    return 0;
+}
+
 static inline void sc_string_free(SC_String *s) {
     SC_CTX_FREE(s);
 }
@@ -86,7 +143,7 @@ static inline void sc_string_to_cstr(const SC_String *s, char *out, size_t out_s
 SC_HEADER_END
 
 #define SC_STRING_VERSION_MAJOR 0
-#define SC_STRING_VERSION_MINOR 11
+#define SC_STRING_VERSION_MINOR 12
 #define SC_STRING_VERSION_PATCH 0
 
 #endif /* SC_STRING_H */
