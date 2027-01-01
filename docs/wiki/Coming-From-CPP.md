@@ -13,15 +13,15 @@ What to use in C with SaferCode for the things you know from C++:
 | `std::ostringstream`, `std::format` | `sc_string_builder_t` |
 | `std::from_chars` | `sc_view_to_i64`, `sc_view_to_u64`, `sc_view_to_f64` |
 | `std::getline`, `std::views::split` | `sc_view_line`, `sc_view_split` |
-| `std::weak_ptr` | `sc_reftracker_t`: pointers become `NULL` |
+| `std::vector` | `sc_vec.h`: `SC_VEC_PUSH(list, x)`, `list[i]` |
+| `std::unordered_map` | `SC_MAP_DEFINE`, `SC_STRMAP_DEFINE` |
+| `std::optional` | `SC_OPTIONAL(type)` |
+| `std::shared_ptr`, `std::weak_ptr` | `SC_RC_NEW`, `sc_rc_retain`, `sc_rc_weak` |
+| pointers that notice when their target is gone | `sc_reftracker_t` sets them to `NULL` |
 | `std::ifstream` | `sc_memfile_load`, `sc_memfile_map` |
 | `std::filesystem` | `sc_file.h`, for the most common operations |
-| `.at()` on a byte buffer | `sc_reader_t` |
+| `.at()` | `SC_AT`, `GETS`, `SC_VEC_AT`; `sc_reader_t` for byte buffers |
 | exceptions | return values that you check, and `SC_PANIC` for what must not happen |
-
-Not there yet: `std::vector`, `std::unordered_map`, `std::optional` and
-`std::shared_ptr`. They are planned for version 1.1. Until then, `RESIZE_ARRAY`
-grows an array safely.
 
 ## Two habits to change
 

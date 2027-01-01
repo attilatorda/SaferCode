@@ -56,6 +56,8 @@ int main(void) {
     leak();
     printf("\n3. Forgetting to free\nLeaked blocks: %u\n",
            (unsigned)(sc_sentinel_live_blocks() - before));
+    fflush(stdout);
+    sc_sentinel_report_leaks();
 
     printf("\nProblems reported: %u\n", (unsigned)sc_sentinel_error_count());
     return sc_sentinel_error_count() == 2 ? 0 : 1;

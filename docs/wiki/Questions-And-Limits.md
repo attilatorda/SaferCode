@@ -10,7 +10,9 @@ sanitizers. SaferCode needs C11.
 
 - `ALLOC` and `FREE` are, like `malloc`. Each thread has its own scopes.
 - The sentinel and the logger are.
-- An arena, a string, a builder or a memory file belongs to one thread at a time.
+- An arena, a container, a string, a builder or a memory file belongs to one thread
+  at a time. `SC_POOL_THREAD_SAFE` gives every pool a lock.
+- Counting the owners of an object (`sc_rc.h`) is.
 - A reference tracker is, if you define `SC_REF_THREAD_SAFE` for the whole program.
 
 ## What is different with MSVC?
@@ -52,7 +54,7 @@ Yes, as long as each pointer goes back to where it came from: `malloc` with `fre
 
 - It does not make C memory-safe. You can still index past an array or use a
   pointer too long. Use AddressSanitizer in your tests.
-- It has no containers yet. They are planned for version 1.1.
+- It has no ordered map and no linked list.
 
 ## Will updates break my code?
 

@@ -30,10 +30,8 @@ They are checked when the block is freed or resized. The message names the line
 that allocated it:
 
 ```
-[SC_SENTINEL] OVERFLOW at block size 22, address 0000021f, allocated at solution.c:22
+[SC_SENTINEL] OVERFLOW at block size 6, address 0000021f, allocated at solution.c:22
 ```
-
-The size includes the 16 bytes with which `ALLOC` remembers the owner.
 
 ## 3. Check earlier
 
@@ -58,7 +56,8 @@ solution uses that to show three bugs in one run.
 ## 5. Find leaks
 
 `sc_sentinel_live_blocks()` is the number of blocks that were not freed. Compare
-it before and after a piece of work.
+it before and after a piece of work. `sc_sentinel_report_leaks()` prints a list of
+them, with the line that allocated each.
 
 ## What it cannot see
 
@@ -66,9 +65,9 @@ it before and after a piece of work.
 - a write that jumps over the guard bytes
 - using memory after it was freed
 
-Use AddressSanitizer (`-fsanitize=address`) for these. It works together with the
-sentinel. The sentinel is the better choice where AddressSanitizer is not
-available, such as MinGW, or too slow to leave switched on.
+Define `SC_SENTINEL_GUARD_PAGES` as well, and the program crashes at the very line
+that does one of these. Or use the compiler's AddressSanitizer
+(`-fsanitize=address`), which finds even more but does not exist for MinGW.
 
 ## Try it
 

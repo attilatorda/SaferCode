@@ -70,10 +70,13 @@ SC_WITH_STACK(256) {
 | `std::string` | strings with a length that grow | `sc_string.h` |
 | `std::string_view`, `std::from_chars` | views: search, split, trim, parse | `sc_view.h` |
 | `std::ostringstream` | string builder | `sc_string_builder.h` |
-| `std::weak_ptr` | pointers that become `NULL` | `sc_reftracker.h` |
+| `std::vector`, `std::unordered_map` | vectors used like arrays, typed hash maps | `sc_vec.h`, `sc_map.h` |
+| `std::shared_ptr`, `std::weak_ptr` | reference counting, weak references, pointers that become `NULL` | `sc_rc.h`, `sc_reftracker.h` |
+| `std::optional` | values that may be missing | `sc_optional.h` |
+| a pool allocator | fast objects of one size, with double-free checks | `sc_pool.h` |
 | `std::ifstream` | files in memory, memory-mapped, saved crash-safely | `sc_memfile.h`, `sc_file.h` |
-| `.at()` on bytes | bounds-checked binary reader | `sc_reader.h` |
-| a debug heap | guard bytes, double-free and leak detection | `sc_sentinel.h` |
+| `.at()` | checked array access, bounds-checked binary reader | `sc_access.h`, `sc_reader.h` |
+| a debug heap | guard bytes, guard pages, double-free and leak reports | `sc_sentinel.h` |
 | | logging to console, file, TCP and HTTP | `sc_log.h` |
 
 ## Compared with plain C
@@ -81,20 +84,20 @@ SC_WITH_STACK(256) {
 [`compare/`](compare) makes the same 15 mistakes in plain C and with SaferCode, and
 records what really happens:
 
-| | Plain C | SaferCode, debug build | SaferCode, release build |
-|---|---:|---:|---:|
-| Handled, or stopped with a message | 0 | 12 | 11 |
-| Crashed | 3 | 0 | 0 |
-| Not noticed | 12 | 3 | 4 |
+| | Plain C | Debug build | Debug with guard pages | Release build |
+|---|---:|---:|---:|---:|
+| Handled, or stopped with a message | 0 | 12 | 11 | 11 |
+| Crashed, at the exact line | 0 | 0 | 4 | 0 |
+| Crashed somewhere | 4 | 0 | 0 | 0 |
+| Not noticed | 11 | 3 | 0 | 4 |
 
-What it does not notice: reading outside a block, writing far outside one, and
-using memory after it was freed. AddressSanitizer finds those, so use it in your
-tests as well.
+Without guard pages it does not notice reading outside a block, writing far outside
+one, and using memory after it was freed. AddressSanitizer finds those, too.
 
 [`benchmarks/`](benchmarks) measures the price. An arena builds and frees a list 9
-times faster than `malloc`; heap allocation, string building and number parsing
-take the same time as by hand; bounds-checked reading takes twice as long as
-unchecked. The full tables are in
+times faster than `malloc`, and a pool 6 times; heap allocation, hash maps, string
+building and number parsing take about as long as by hand; bounds-checked reading
+takes twice as long as unchecked. The full tables are in
 [the wiki pages](docs/wiki/Compared-With-Plain-C.md).
 
 ## Install
@@ -105,7 +108,7 @@ Copy the [`include/`](include) folder into your project, or use CMake:
 include(FetchContent)
 FetchContent_Declare(SaferCode
     GIT_REPOSITORY https://github.com/attilatorda/SaferCode.git
-    GIT_TAG        v1.0.0)
+    GIT_TAG        v1.1.0)
 FetchContent_MakeAvailable(SaferCode)
 
 target_link_libraries(app PRIVATE SaferCode::safercode)

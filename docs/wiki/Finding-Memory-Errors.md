@@ -6,40 +6,69 @@ Define `SC_DEBUG_SENTINEL` for the whole program. Every heap block from SaferCod
 then has guard bytes on both sides, and every block is registered.
 
 ```
-[SC PANIC] [SC_SENTINEL] OVERFLOW at block size 22, address 0x55d0c2a4, allocated at names.c:22
+[SC PANIC] [SC_SENTINEL] OVERFLOW at block size 6, address 0x55d0c2a4, allocated at names.c:22
 ```
 
 It finds
 
 - writes just before or just after a block
 - freeing something twice, or something that is not a block
-- leaks, if you compare `sc_sentinel_live_blocks()` before and after
+- leaks, with the line that allocated each block
 
 Guards are checked when a block is freed or resized, when you call
 `sc_sentinel_check_all()`, and twice a second if you call `sc_sentinel_start()`.
 
 ```c
-#include "sc_sentinel.h"
+#include "sc_alloc.h"
 
-void check_for_leaks(void (*work)(void)) {
-    size_t before = sc_sentinel_live_blocks();
-    work();
-    sc_sentinel_check_all();
-    if (sc_sentinel_live_blocks() != before) puts("work() leaks");
+int main(void) {
+    sc_sentinel_report_leaks_at_exit();
+    char *p = ALLOC(100);
+    if (p) p[0] = '\0';
+    return 0;               /* LEAK of 100 bytes, allocated at ... */
 }
 ```
+
+`sc_sentinel_live_blocks()` tells how many blocks there are, to compare before and
+after a piece of work.
 
 Without `SC_DEBUG_SENTINEL` the same calls do nothing and cost nothing, so you can
 leave them in.
 
 **It does not find** reads outside a block, writes that jump over the guards, or
-use of memory after it was freed. Use AddressSanitizer for those. Both work
-together.
+use of memory after it was freed. There are two ways to find those: guard pages, or
+the compiler's AddressSanitizer. Both work together with the sentinel.
+
+## Guard pages
+
+Define `SC_SENTINEL_GUARD_PAGES` as well. Every block then gets memory pages of its
+own, with a page behind it that nobody may touch. Reading or writing behind the
+block, or anywhere in it after it was freed, crashes at the line that does it. Run
+the program in a debugger to see where.
+
+This needs no support from the compiler, so it also works with MinGW. It takes at
+least 8 KB per block and is slow, so use it to hunt a bug.
+
+Blocks start at a multiple of 16 bytes. If the size is not one, up to 15 bytes
+behind the block are still readable; writes to them are found when you free it.
+
+## More options
+
+Define these for the whole program:
+
+| | Default | |
+|---|---|---|
+| `SC_SENTINEL_STACK_DEPTH` | 0 | remember this many calls for each block and print them in reports |
+| `SC_SENTINEL_MIN_BYTES`, `SC_SENTINEL_MAX_BYTES` | no limit | no guards for blocks outside these sizes |
+| `SC_SENTINEL_SIZE` | 16 | guard bytes on each side |
+| `SC_SENTINEL_CHECK_INTERVAL_MS` | 500 | how often the background thread checks |
+| `SC_SENTINEL_QUARANTINE` | 256 | how many freed blocks guard pages keep untouchable |
 
 ## Without the sentinel
 
 Some checks are always there, also in release builds:
 
+- Vectors, pools and the macros in `sc_access.h` check every index or pointer.
 - `FREE` and `REALLOC` recognise pointers that did not come from `ALLOC`, and
   nearly always a second `FREE`.
 - Every size calculation is checked for overflow.

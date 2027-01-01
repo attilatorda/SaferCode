@@ -4,6 +4,36 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2027-01-01
+
+Containers, shared objects, and a sentinel that misses less.
+
+### Added
+- `sc_vec.h`: a growing array of any type that is used like an ordinary pointer.
+- `sc_map.h`: typed hash maps that keep their entries in order, with text or
+  anything else as the key.
+- `sc_pool.h`: objects of one size, allocated and freed in a few nanoseconds. Wrong
+  and double frees are found in release builds, too. `SC_WITH_POOL` makes `ALLOC`
+  use a pool.
+- `sc_rc.h`: thread-safe reference counting with destructors and weak references.
+- `sc_optional.h`: values that may be missing.
+- `sc_access.h`: `GETS`, `WRITES` and `SC_AT` check an index, `GETM` and `WRITEM`
+  wrap it around.
+- **Sentinel:** guard pages (`SC_SENTINEL_GUARD_PAGES`). Reading or writing behind a
+  block, or using it after it was freed, crashes at the line that does it.
+- **Sentinel:** `sc_sentinel_report_leaks` and `sc_sentinel_report_leaks_at_exit`
+  list the blocks that were not freed.
+- **Sentinel:** stack traces (`SC_SENTINEL_STACK_DEPTH`) and size limits
+  (`SC_SENTINEL_MIN_BYTES`, `SC_SENTINEL_MAX_BYTES`).
+
+### Changed
+- Sentinel reports and `sc_sentinel_live_bytes` leave out the 16 bytes that `ALLOC`
+  adds to a block.
+
+### Fixed
+- The comparison with plain C failed about once in 256 runs: it "damaged" a byte
+  with the value that the byte already had.
+
 ## [1.0.0] - 2027-01-01
 
 The first stable release. From now on, nothing that works with 1.0 breaks before

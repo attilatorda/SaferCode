@@ -4,6 +4,7 @@
 - [Context-aware allocation](Context-Aware-Allocation)
 - [Arenas](Arenas)
 - [Strings and text](Strings)
+- [Containers and shared objects](Containers)
 - [Automatic clean-up](Automatic-Cleanup)
 - [Finding memory errors](Finding-Memory-Errors)
 - [Files and binary data](Files)

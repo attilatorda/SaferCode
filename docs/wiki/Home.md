@@ -19,6 +19,7 @@ C on top of `malloc`, `calloc`, `realloc` and `free`, with no dependencies.
 | [Context-aware allocation](Context-Aware-Allocation) | `sc_alloc.h`, `sc_arena.h` |
 | [Arenas](Arenas) | `sc_arena.h` |
 | [Strings and text](Strings) | `sc_string.h`, `sc_view.h`, `sc_string_builder.h` |
+| [Containers and shared objects](Containers) | `sc_vec.h`, `sc_map.h`, `sc_pool.h`, `sc_rc.h`, `sc_optional.h`, `sc_access.h` |
 | [Automatic clean-up](Automatic-Cleanup) | `sc_raii.h` |
 | [Finding memory errors](Finding-Memory-Errors) | `sc_sentinel.h`, `sc_panic.h`, `sc_reftracker.h` |
 | [Files and binary data](Files) | `sc_memfile.h`, `sc_file.h`, `sc_reader.h` |

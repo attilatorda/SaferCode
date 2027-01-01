@@ -42,6 +42,7 @@ The choice applies to every function called from inside the block, however deep.
 | none | heap | by `FREE` |
 | `SC_WITH_ARENA(&arena)` | the arena | when the arena is reset or destroyed |
 | `SC_WITH_STACK(bytes)` | a stack buffer, then the heap if it is full | at the end of the block |
+| `SC_WITH_POOL(&pool)` | a [pool](Containers), if the block fits | by `FREE` |
 | `SC_WITH_HEAP()` | heap, even inside other scopes | by `FREE` |
 | `SC_WITH_ALLOCATOR(&mine)` | your own allocator | up to you |
 

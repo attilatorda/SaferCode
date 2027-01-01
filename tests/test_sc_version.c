@@ -1,25 +1,50 @@
-#include "sc_test.h"
+#include "sc_test.h"            /* first: it replaces SC_RAW_MALLOC */
+#include "sc_access.h"
+#include "sc_alloc.h"
 #include "sc_arena.h"
+#include "sc_file.h"
 #include "sc_log.h"
+#include "sc_map.h"
 #include "sc_memfile.h"
+#include "sc_optional.h"
+#include "sc_panic.h"
+#include "sc_platform.h"
+#include "sc_pool.h"
+#include "sc_raii.h"
+#include "sc_rc.h"
+#include "sc_reader.h"
 #include "sc_reftracker.h"
+#include "sc_sentinel.h"
+#include "sc_string.h"
 #include "sc_string_builder.h"
+#include "sc_sync.h"
+#include "sc_vec.h"
 #include "sc_version.h"
+#include "sc_view.h"
 
 /* Every header must be usable with SC_REQUIRE_VERSION. */
 SC_REQUIRE_VERSION(SC, 0, 10, 0);
+SC_REQUIRE_VERSION(SC_ACCESS, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_ALLOC, 0, 11, 0);
 SC_REQUIRE_VERSION(SC_ARENA, 0, 11, 0);
+SC_REQUIRE_VERSION(SC_FILE, 0, 12, 0);
 SC_REQUIRE_VERSION(SC_LOG, 0, 10, 0);
+SC_REQUIRE_VERSION(SC_MAP, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_MEMFILE, 0, 10, 0);
+SC_REQUIRE_VERSION(SC_OPTIONAL, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_PANIC, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_PLATFORM, 0, 10, 0);
+SC_REQUIRE_VERSION(SC_POOL, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_RAII, 0, 10, 0);
+SC_REQUIRE_VERSION(SC_RC, 1, 1, 0);
+SC_REQUIRE_VERSION(SC_READER, 0, 12, 0);
 SC_REQUIRE_VERSION(SC_REFTRACKER, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_SENTINEL, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_STRING, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_STRING_BUILDER, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_SYNC, 0, 10, 0);
+SC_REQUIRE_VERSION(SC_VEC, 1, 1, 0);
+SC_REQUIRE_VERSION(SC_VIEW, 0, 12, 0);
 
 TEST(version_matches_the_build) {
     ASSERT_INT(SC_EXPECTED_MAJOR, SC_VERSION_MAJOR);
