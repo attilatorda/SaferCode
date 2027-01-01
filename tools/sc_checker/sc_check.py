@@ -20,12 +20,13 @@ CheckFn = Callable[[Path], List[Finding]]
 class CheckEntry:
     name: str
     fn: CheckFn
+    implemented: bool = True
 
 
 CHECKS = [
-    CheckEntry("tier1_regex", check_tier1_regex.run),
-    CheckEntry("tier2_ast", check_tier2_ast.run),
-    CheckEntry("tier3_callgraph", check_tier3_callgraph.run),
+    CheckEntry("tier1_regex", check_tier1_regex.run, check_tier1_regex.IMPLEMENTED),
+    CheckEntry("tier2_ast", check_tier2_ast.run, check_tier2_ast.IMPLEMENTED),
+    CheckEntry("tier3_callgraph", check_tier3_callgraph.run, check_tier3_callgraph.IMPLEMENTED),
 ]
 
 
@@ -35,6 +36,9 @@ def run_all_checks(target: Path) -> tuple[list[dict], list[dict]]:
     findings: list[dict] = []
 
     for check in CHECKS:
+        if not check.implemented:
+            statuses.append({"name": check.name, "passed": False, "implemented": False})
+            continue
         try:
             result = check.fn(target)
             if not isinstance(result, list):
@@ -61,7 +65,9 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 60)
     print("Checks:")
     for st in statuses:
-        if st["passed"]:
+        if not st.get("implemented", True):
+            print(f"  [TODO] {st['name']} (not implemented yet)")
+        elif st["passed"]:
             print(f"  [PASS] {st['name']} (findings: {st['findings']})")
         else:
             print(f"  [FAIL] {st['name']} ({st['error']})")
@@ -75,8 +81,12 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("Findings: none")
 
+    if not any(st.get("implemented", True) for st in statuses):
+        print("Nothing was checked: none of the checks is implemented yet.")
+        return 2
+
     errors = [f for f in findings if f.get("severity") == "error"]
-    failed_checks = [st for st in statuses if not st["passed"]]
+    failed_checks = [st for st in statuses if not st["passed"] and st.get("implemented", True)]
     return 1 if (errors or failed_checks) else 0
 
 

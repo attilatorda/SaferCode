@@ -1,17 +1,15 @@
 # sc_checker
 
-## Usage
-
-Run all checks and get a PASS/FAIL report:
+A static checker for code that uses SaferCode. **The checks themselves do not exist
+yet**; they are planned for version 2.0. Running it says so and ends with exit
+code 2.
 
 ```bash
 python sc_check.py [directory]
 ```
 
-## Structure
-
-- `sc_check.py` — orchestrator, runs all checks and prints report
-- `check_tier1_regex.py` — tier1 check module
-- `check_tier2_ast.py` — tier2 check module
-- `check_tier3_callgraph.py` — tier3 check module
-- `tests/test_checks.py` — pytest suite for checker orchestration/modules
+- `sc_check.py` runs all checks and prints a report. Exit code 0 means no errors, 1
+  means errors, 2 means nothing was checked.
+- `check_tier1_regex.py`, `check_tier2_ast.py` and `check_tier3_callgraph.py` will
+  hold the checks.
+- `tests/` has the tests: `python -m pytest tests`, started in this folder.

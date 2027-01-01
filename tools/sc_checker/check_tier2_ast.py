@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+IMPLEMENTED = False
+
 
 def run(target: Path) -> list[dict]:
     # Future: AST-driven structural checks.
