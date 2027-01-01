@@ -3,7 +3,7 @@
 # parallel (ctest -j).
 file(GLOB _suite_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_sc_*.c")
 file(STRINGS framework/suites.inc _suites REGEX "^SUITE")
-string(REGEX REPLACE "SUITE\\(([a-z_]+)\\)" "\\1" _suites "${_suites}")
+string(REGEX REPLACE "SUITE\\(([a-z0-9_]+)\\)" "\\1" _suites "${_suites}")
 
 foreach(_variant guarded plain)
     set(_t sc_tests_${_variant})

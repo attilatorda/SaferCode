@@ -5,7 +5,7 @@
  * sc_string_builder.h
  * Growable text buffer that produces an SC_String.
  *
- * @sc_version 1.0.0
+ * @sc_version 1.2.0
  *
  *   sc_string_builder_t sb;
  *   sc_sb_init(&sb, 0);
@@ -31,6 +31,7 @@
 #include <string.h>
 
 #include "sc_arena.h"
+#include "sc_utf8.h"
 #include "sc_view.h"
 #include "sc_raii.h"
 #include "sc_string.h"
@@ -154,6 +155,13 @@ static inline int sc_sb_append_char(sc_string_builder_t *sb, char ch) {
     return sc_sb_append(sb, &ch, 1);
 }
 
+/* A Unicode character as UTF-8. */
+static inline int sc_sb_append_codepoint(sc_string_builder_t *sb, uint32_t codepoint) {
+    char   bytes[4];
+    size_t n = sc_utf8_encode(codepoint, bytes);
+    return sc_sb_append(sb, bytes, n);
+}
+
 static inline int sc_sb_append_string(sc_string_builder_t *sb, const SC_String *s) {
     if (!s) { if (sb) sb->failed = 1; return -1; }
     return sc_sb_append(sb, s->data, s->length);
@@ -234,7 +242,7 @@ static inline SC_String *sc_string_join(const SC_String **strings, size_t count,
 SC_HEADER_END
 
 #define SC_STRING_BUILDER_VERSION_MAJOR 1
-#define SC_STRING_BUILDER_VERSION_MINOR 0
+#define SC_STRING_BUILDER_VERSION_MINOR 2
 #define SC_STRING_BUILDER_VERSION_PATCH 0
 
 #endif /* SC_STRING_BUILDER_H */
