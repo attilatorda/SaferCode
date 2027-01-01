@@ -1,0 +1,21 @@
+{
+    "configurations": [
+        {
+            "name": "Win32",
+            "includePath": ["${workspaceFolder}/include"],
+            "defines": ["SC_DEBUG_SENTINEL", "SC_REF_THREAD_SAFE"],
+            "compilerPath": "gcc",
+            "cStandard": "c11",
+            "intelliSenseMode": "windows-gcc-x64"
+        },
+        {
+            "name": "Linux",
+            "includePath": ["${workspaceFolder}/include"],
+            "defines": ["SC_DEBUG_SENTINEL", "SC_REF_THREAD_SAFE"],
+            "compilerPath": "/usr/bin/gcc",
+            "cStandard": "c11",
+            "intelliSenseMode": "linux-gcc-x64"
+        }
+    ],
+    "version": 4
+}

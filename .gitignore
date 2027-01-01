@@ -1,6 +1,20 @@
-# Build directories
-build/
-build_local/
+# Build trees
+build*/
+out/
 
-# Generated documentation output
-build/docs/
+# Generated documentation
+docs/api/
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local, unpublished notes
+private/
+
+# Test and coverage leftovers
+*.gcda
+*.gcno
+*.gcov
+*.log
