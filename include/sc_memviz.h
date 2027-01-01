@@ -5,7 +5,7 @@
  * sc_memviz.h
  * Record every allocation and look at it as a picture.
  *
- * @sc_version 1.2.0
+ * @sc_version 2.0.0
  *
  *   int main(void) {
  *       sc_memviz_start(100000);               // remember this many events
@@ -100,6 +100,20 @@ _SC_COLD_FUNCTION void _sc_memviz_record(_sc_memviz_kind_t kind, const void *own
         e->line    = line;
         e->kind    = (int)kind;
         e->thread  = _sc_thread_self();
+    }
+    _sc_mutex_unlock(&_sc_memviz.lock);
+}
+/* A block that was recorded as freed is still there, because it could not be resized.
+ * Record it again as it was. */
+_SC_COLD_FUNCTION void _sc_memviz_keep(const void *owner, uintptr_t block) {
+    _sc_mutex_lock(&_sc_memviz.lock);
+    uint64_t kept = _sc_memviz.total < _sc_memviz.capacity ? _sc_memviz.total : _sc_memviz.capacity;
+    for (uint64_t i = 1; _sc_memviz.recording && i <= kept; i++) {
+        _sc_memviz_event_t e = _sc_memviz.events[(_sc_memviz.total - i) % _sc_memviz.capacity];
+        if (e.kind != (int)_SC_MEMVIZ_ALLOC || e.block != block || e.owner != owner) continue;
+        e.time_us = _sc_memviz_clock() - _sc_memviz.started_us;
+        _sc_memviz.events[_sc_memviz.total++ % _sc_memviz.capacity] = e;
+        break;
     }
     _sc_mutex_unlock(&_sc_memviz.lock);
 }
@@ -400,8 +414,8 @@ static inline int    sc_memviz_write_html(const char *path) { (void)path; return
 
 #endif /* SC_MEMVIZ */
 
-#define SC_MEMVIZ_VERSION_MAJOR 1
-#define SC_MEMVIZ_VERSION_MINOR 2
+#define SC_MEMVIZ_VERSION_MAJOR 2
+#define SC_MEMVIZ_VERSION_MINOR 0
 #define SC_MEMVIZ_VERSION_PATCH 0
 
 #endif /* SC_MEMVIZ_H */

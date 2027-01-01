@@ -5,7 +5,7 @@
  * sc_alloc.h
  * ALLOC: one allocation macro that uses whatever memory the caller chose.
  *
- * @sc_version 1.3.0
+ * @sc_version 2.0.0
  *
  * Write a function once, with ALLOC instead of malloc:
  *
@@ -88,7 +88,8 @@ static inline void _sc_traced_free(void *ptr, const char *file, int line) {
 static inline void *_sc_traced_realloc(void *ptr, size_t size, const char *file, int line) {
     _SC_RECORD_FREE(NULL, ptr, 0, file, line);
     void *p = _SC_REALLOC_AT(ptr, size, file, line);
-    _SC_RECORD_ALLOC(NULL, p, size, file, line);
+    if (p) _SC_RECORD_ALLOC(NULL, p, size, file, line);
+    else if (ptr && size > 0) _sc_memviz_keep(NULL, (uintptr_t)ptr);
     return p;
 }
 #  define SC_ALLOC(sz)        _sc_traced_alloc((sz), 0, __FILE__, __LINE__)
@@ -367,8 +368,8 @@ static inline size_t sc_alloc_size(void *ptr) {
     return size;
 }
 
-#define SC_ALLOC_VERSION_MAJOR 1
-#define SC_ALLOC_VERSION_MINOR 3
+#define SC_ALLOC_VERSION_MAJOR 2
+#define SC_ALLOC_VERSION_MINOR 0
 #define SC_ALLOC_VERSION_PATCH 0
 
 #endif /* SC_ALLOC_H */

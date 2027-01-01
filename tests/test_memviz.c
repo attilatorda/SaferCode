@@ -5,6 +5,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* To see what happens when a block cannot be resized. */
+static int no_memory;
+#define SC_RAW_MALLOC(sz)       (no_memory ? NULL : malloc(sz))
+#define SC_RAW_CALLOC(n, sz)    calloc((n), (sz))
+#define SC_RAW_REALLOC(ptr, sz) (no_memory ? NULL : realloc((ptr), (sz)))
+#define SC_RAW_FREE(ptr)        free(ptr)
+
 #include "sc_arena.h"
 #include "sc_memviz.h"
 #include "sc_pool.h"
@@ -60,6 +67,16 @@ static void heap_events(void) {
     e = events();
     CHECK(count(e, ",alloc,") == 3 && count(e, ",free,") == 3);
     CHECK(count(e, ",20,\"heap\"") == 1 && count(e, ",30,\"heap\"") == 1 && count(e, ",40,\"heap\"") == 1);
+
+    CHECK(sc_memviz_start(100) == 0);             /* a block that cannot be resized stays */
+    p = SC_ALLOC(20);
+    no_memory = 1;
+    CHECK(p != NULL && SC_REALLOC(p, 30) == NULL);
+    no_memory = 0;
+    e = events();
+    CHECK(count(e, ",alloc,") == 2 && count(e, ",free,") == 1 && count(e, ",20,\"heap\"") == 2);
+    SC_FREE(p);
+    CHECK(count(events(), ",free,") == 2);
 }
 
 static void arenas_and_pools(void) {
