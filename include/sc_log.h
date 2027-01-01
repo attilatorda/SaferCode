@@ -5,7 +5,7 @@
  * sc_log.h
  * Logging to the console, a file, a TCP socket or an HTTP endpoint.
  *
- * @sc_version 0.10.0
+ * @sc_version 0.13.0
  *
  *   sc_log_init(SC_LOG_FILE, SC_LOG_INFO, "app.log");
  *   sc_log_set_fallback(SC_LOG_CONSOLE, NULL);
@@ -29,14 +29,14 @@
  * or if you define SC_LOG_NO_LEGACY_NAMES.
  */
 
+#include "sc_platform.h"   /* first: it selects the system's feature set */
+
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-#include "sc_platform.h"
 
 #ifdef _WIN32
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -533,7 +533,7 @@ typedef sc_log_target_t log_target_t;
 SC_HEADER_END
 
 #define SC_LOG_VERSION_MAJOR 0
-#define SC_LOG_VERSION_MINOR 10
+#define SC_LOG_VERSION_MINOR 13
 #define SC_LOG_VERSION_PATCH 0
 
 #endif /* SC_LOG_H */

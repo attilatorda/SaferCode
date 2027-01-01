@@ -5,7 +5,7 @@
  * sc_file.h
  * File operations that survive a crash, and a lock between processes.
  *
- * @sc_version 0.12.0
+ * @sc_version 0.13.0
  *
  * fclose() and rename() only hand data to the operating system. After a power
  * failure a file can be empty although every call succeeded. These functions
@@ -24,12 +24,13 @@
  * Paths have the same encoding as in fopen().
  */
 
+#include "sc_platform.h"   /* first: it selects the system's feature set */
+
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "sc_platform.h"
 #include "sc_alloc.h"
 
 #ifdef _WIN32
@@ -47,6 +48,9 @@
 #  include <sys/file.h>
 #  include <sys/stat.h>
 #  include <unistd.h>
+#  ifndef O_CLOEXEC
+#    error "POSIX functions are hidden. Include SaferCode before any system header, or use -std=gnu11."
+#  endif
 #endif
 
 /* Windows cannot replace a file while another program has it open. Wait this
@@ -307,7 +311,7 @@ static inline void sc_file_unlock(sc_file_lock_t *lock) {
 SC_HEADER_END
 
 #define SC_FILE_VERSION_MAJOR 0
-#define SC_FILE_VERSION_MINOR 12
+#define SC_FILE_VERSION_MINOR 13
 #define SC_FILE_VERSION_PATCH 0
 
 #endif /* SC_FILE_H */

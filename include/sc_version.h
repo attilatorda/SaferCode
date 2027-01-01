@@ -5,7 +5,7 @@
  * sc_version.h
  * Library version, and compile-time checks against it.
  *
- * @sc_version 0.12.0
+ * @sc_version 0.13.0
  *
  *   SC_REQUIRE_VERSION(SC, 1, 0, 0);          // the library as a whole
  *   SC_REQUIRE_VERSION(SC_ARENA, 1, 0, 0);    // one header
@@ -15,15 +15,13 @@
  * below; they are not repeated anywhere else.
  */
 
-#include <stdint.h>
-
 #define SC_VERSION_MAJOR 0
-#define SC_VERSION_MINOR 12
+#define SC_VERSION_MINOR 13
 #define SC_VERSION_PATCH 0
 
-/* One comparable number: 1.2.3 becomes 1002003. */
+/* One comparable number: 1.2.3 becomes 1002003. Also works in #if. */
 #define SC_MAKE_VERSION(maj, min, pat) \
-    ((uint32_t)((maj) * 1000000u + (min) * 1000u + (pat)))
+    ((maj) * 1000000ul + (min) * 1000ul + (pat))
 
 #define SC_VERSION SC_MAKE_VERSION(SC_VERSION_MAJOR, SC_VERSION_MINOR, SC_VERSION_PATCH)
 

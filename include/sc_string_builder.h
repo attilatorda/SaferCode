@@ -5,7 +5,7 @@
  * sc_string_builder.h
  * Growable text buffer that produces an SC_String.
  *
- * @sc_version 0.12.0
+ * @sc_version 0.13.0
  *
  *   sc_string_builder_t sb;
  *   sc_sb_init(&sb, 0);
@@ -23,12 +23,15 @@
  * correct for the result in every case.
  */
 
+#include "sc_platform.h"   /* first: it selects the system's feature set */
+
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "sc_arena.h"
+#include "sc_view.h"
 #include "sc_raii.h"
 #include "sc_string.h"
 
@@ -152,6 +155,10 @@ static inline int sc_sb_append_string(sc_string_builder_t *sb, const SC_String *
     return sc_sb_append(sb, s->data, s->length);
 }
 
+static inline int sc_sb_append_view(sc_string_builder_t *sb, sc_view_t v) {
+    return sc_sb_append(sb, v.data ? v.data : "", v.length);
+}
+
 /* Binary data: little-endian integers, to be read with sc_reader.h. */
 static inline int _sc_sb_append_uint(sc_string_builder_t *sb, uint64_t v, unsigned width) {
     char bytes[8];
@@ -223,7 +230,7 @@ static inline SC_String *sc_string_join(const SC_String **strings, size_t count,
 SC_HEADER_END
 
 #define SC_STRING_BUILDER_VERSION_MAJOR 0
-#define SC_STRING_BUILDER_VERSION_MINOR 12
+#define SC_STRING_BUILDER_VERSION_MINOR 13
 #define SC_STRING_BUILDER_VERSION_PATCH 0
 
 #endif /* SC_STRING_BUILDER_H */

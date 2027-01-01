@@ -5,7 +5,7 @@
  * sc_raii.h
  * Allocation macros and scope-based cleanup.
  *
- * @sc_version 0.11.0
+ * @sc_version 0.13.0
  *
  * Typed allocation
  *   NEW, NEW_ARRAY and RESIZE_ARRAY are ALLOC (see sc_alloc.h) plus the type:
@@ -25,11 +25,12 @@
  * which works on every compiler.
  */
 
+#include "sc_platform.h"   /* first: it selects the system's feature set */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "sc_platform.h"
 #include "sc_panic.h"
 #include "sc_alloc.h"
 
@@ -189,7 +190,7 @@ static inline void _sc_close_DIR(DIR **dp) {
 SC_HEADER_END
 
 #define SC_RAII_VERSION_MAJOR 0
-#define SC_RAII_VERSION_MINOR 11
+#define SC_RAII_VERSION_MINOR 13
 #define SC_RAII_VERSION_PATCH 0
 
 #endif /* SC_RAII_H */

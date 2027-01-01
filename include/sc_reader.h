@@ -5,7 +5,7 @@
  * sc_reader.h
  * Bounds-checked reading of binary data, such as a file format or a packet.
  *
- * @sc_version 0.12.0
+ * @sc_version 0.13.0
  *
  *   sc_reader_t r = sc_reader_make(data, size);
  *   uint32_t    len  = sc_reader_u32(&r);
@@ -20,11 +20,11 @@
  * family of sc_string_builder.h.
  */
 
+#include "sc_platform.h"   /* first: it selects the system's feature set */
+
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-
-#include "sc_platform.h"
 
 typedef struct {
     const uint8_t *pos;
@@ -88,7 +88,7 @@ static inline uint32_t sc_reader_u32(sc_reader_t *r) { return (uint32_t)sc_reade
 static inline uint64_t sc_reader_u64(sc_reader_t *r) { return sc_reader_uint(r, 8); }
 
 #define SC_READER_VERSION_MAJOR 0
-#define SC_READER_VERSION_MINOR 12
+#define SC_READER_VERSION_MINOR 13
 #define SC_READER_VERSION_PATCH 0
 
 #endif /* SC_READER_H */

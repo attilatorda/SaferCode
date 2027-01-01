@@ -41,3 +41,5 @@ foreach(_header IN LISTS _headers)
     list(APPEND _header_sources "${_source}")
 endforeach()
 sc_add_executable(sc_test_headers headers_main.c ${_header_sources})
+# Strict C11 (-std=c11 rather than gnu11) hides POSIX functions.
+set_target_properties(sc_test_headers PROPERTIES C_EXTENSIONS OFF)

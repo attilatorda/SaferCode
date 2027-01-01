@@ -5,7 +5,7 @@
  * sc_alloc.h
  * ALLOC: one allocation macro that uses whatever memory the caller chose.
  *
- * @sc_version 0.11.0
+ * @sc_version 0.13.0
  *
  * Write a function once, with ALLOC instead of malloc:
  *
@@ -47,6 +47,9 @@
  *     may also return or goto out of it. MSVC cannot restore the previous
  *     scope in that case.
  *   - Every thread starts without a scope.
+ *   - Memory that a library keeps between calls must not depend on its caller's
+ *     scope. Allocate it inside SC_WITH_HEAP() or from an arena of your own.
+ *     The same goes for strings and string builders that are kept.
  *   - Pair ALLOC with FREE. SC_ALLOC and SC_FREE below are a separate, lower
  *     level: always the heap, and exactly malloc and free in release builds.
  *
@@ -54,11 +57,12 @@
  * ALLOC_OUTER and use the SC_CTX_ names instead.
  */
 
+#include "sc_platform.h"   /* first: it selects the system's feature set */
+
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
-#include "sc_platform.h"
 #include "sc_panic.h"
 #include "sc_sentinel.h"
 
@@ -323,7 +327,7 @@ static inline size_t sc_alloc_size(void *ptr) {
 }
 
 #define SC_ALLOC_VERSION_MAJOR 0
-#define SC_ALLOC_VERSION_MINOR 11
+#define SC_ALLOC_VERSION_MINOR 13
 #define SC_ALLOC_VERSION_PATCH 0
 
 #endif /* SC_ALLOC_H */

@@ -5,7 +5,7 @@
  * sc_string.h
  * Length-prefixed string.
  *
- * @sc_version 0.12.0
+ * @sc_version 0.13.0
  *
  * Layout: struct { uint32_t length; char data[]; }
  *   - data is NOT null-terminated. Print it with "%.*s", (int)s->length, s->data.
@@ -16,6 +16,8 @@
  * does not fit in 32 bits. They use ALLOC (see sc_alloc.h), so inside an arena
  * or stack scope the string lives there. sc_string_free() is always correct.
  */
+
+#include "sc_platform.h"   /* first: it selects the system's feature set */
 
 #include <stddef.h>
 #include <stdint.h>
@@ -143,7 +145,7 @@ static inline void sc_string_to_cstr(const SC_String *s, char *out, size_t out_s
 SC_HEADER_END
 
 #define SC_STRING_VERSION_MAJOR 0
-#define SC_STRING_VERSION_MINOR 12
+#define SC_STRING_VERSION_MINOR 13
 #define SC_STRING_VERSION_PATCH 0
 
 #endif /* SC_STRING_H */

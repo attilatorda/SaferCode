@@ -5,7 +5,7 @@
  * sc_panic.h
  * Configurable fatal error handler for SaferCode.
  *
- * @sc_version 0.12.0
+ * @sc_version 0.13.0
  *
  * SaferCode calls SC_PANIC() when it cannot continue safely: corrupted guard
  * bytes, an invalid free, or a failed SAFE_NEW. By default that prints the
@@ -27,11 +27,11 @@
  * carrying on.
  */
 
+#include "sc_platform.h"   /* first: it selects the system's feature set */
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
-
-#include "sc_platform.h"
 
 /* PRINT_ONLY ignores the log hook. HYBRID (default) uses it when one is set. */
 #define SC_PANIC_MODE_PRINT_ONLY 0
@@ -117,7 +117,7 @@ static inline _Noreturn void _sc_check_failed(const char *what, const char *cond
 }
 
 #define SC_PANIC_VERSION_MAJOR 0
-#define SC_PANIC_VERSION_MINOR 12
+#define SC_PANIC_VERSION_MINOR 13
 #define SC_PANIC_VERSION_PATCH 0
 
 #endif /* SC_PANIC_H */
