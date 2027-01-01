@@ -4,6 +4,33 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2027-01-01
+
+Threads, UTF-8, a better log, and a picture of your memory.
+
+### Added
+- `sc_thread.h`: threads, mutexes, conditions, atomic numbers and one-time set-up for
+  Windows, Linux and macOS. Locking twice, or unlocking what another thread holds,
+  stops the program instead of hanging it. `SC_WITH_LOCK` always unlocks.
+- `sc_ringbuf.h`: `sc_queue_t` hands items between any number of threads, and
+  `sc_ringbuf_t` between two without a lock.
+- `sc_memviz.h`: with `SC_MEMVIZ`, records every allocation and writes a page with
+  the memory in use, a map of all blocks, and the lines that allocated them. Or CSV.
+- `sc_utf8.h`: count, cut, check and repair UTF-8 text, and convert it to UTF-16 and
+  back. `sc_sb_append_codepoint` for string builders.
+- **Log:** `sc_log_start_async` writes messages in a background thread.
+- **Log:** JSON lines (`sc_log_set_format`), file rotation (`sc_log_set_rotation`),
+  and syslog, local or over the network (`SC_LOG_SYSLOG`).
+
+### Changed
+- If memory runs out while a long message is logged, 1,023 characters of the message
+  are kept. The time stamp no longer counts.
+- A log file that could not be opened again is tried again with the next message.
+
+### Fixed
+- With MinGW, including `<stdio.h>` before SaferCode caused warnings about `%zu`.
+- `SC_REQUIRE_VERSION` also works for a header whose name is defined as a macro.
+
 ## [1.1.0] - 2027-01-01
 
 Containers, shared objects, and a sentinel that misses less.

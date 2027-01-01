@@ -52,6 +52,30 @@ least 8 KB per block and is slow, so use it to hunt a bug.
 Blocks start at a multiple of 16 bytes. If the size is not one, up to 15 bytes
 behind the block are still readable; writes to them are found when you free it.
 
+## A picture of all memory
+
+`sc_memviz.h` records every allocation and writes a page that you open in a browser.
+It shows how much memory was in use, where each block was, how long it lived, and
+which lines of the program allocated how much:
+
+![Memory map of an arena that is reset after each frame](https://raw.githubusercontent.com/attilatorda/SaferCode/main/docs/images/memory-map.png)
+
+```c
+#include "sc_alloc.h"
+#include "sc_memviz.h"
+
+int main(void) {
+    sc_memviz_start(100000);                 /* remember this many events */
+    FREE(ALLOC(100));
+    sc_memviz_write_html("memory.html");     /* or sc_memviz_write_csv() */
+    sc_memviz_close();
+    return 0;
+}
+```
+
+Define `SC_MEMVIZ` for the whole program. Without it these functions do nothing and
+cost nothing. Give arenas and pools a name with `sc_memviz_name(&arena, "level")`.
+
 ## More options
 
 Define these for the whole program:

@@ -21,6 +21,9 @@ What to use in C with SaferCode for the things you know from C++:
 | `std::ifstream` | `sc_memfile_load`, `sc_memfile_map` |
 | `std::filesystem` | `sc_file.h`, for the most common operations |
 | `.at()` | `SC_AT`, `GETS`, `SC_VEC_AT`; `sc_reader_t` for byte buffers |
+| `std::thread`, `std::mutex`, `std::lock_guard` | `sc_thread_start`, `sc_mutex_t`, `SC_WITH_LOCK` |
+| `std::atomic<int>`, `std::call_once` | `sc_atomic_t`, `sc_once` |
+| a concurrent queue | `sc_queue_t`, or `sc_ringbuf_t` without a lock |
 | exceptions | return values that you check, and `SC_PANIC` for what must not happen |
 
 ## Two habits to change

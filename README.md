@@ -77,7 +77,18 @@ SC_WITH_STACK(256) {
 | `std::ifstream` | files in memory, memory-mapped, saved crash-safely | `sc_memfile.h`, `sc_file.h` |
 | `.at()` | checked array access, bounds-checked binary reader | `sc_access.h`, `sc_reader.h` |
 | a debug heap | guard bytes, guard pages, double-free and leak reports | `sc_sentinel.h` |
-| | logging to console, file, TCP and HTTP | `sc_log.h` |
+| `std::thread`, `std::mutex` | threads, locks that notice misuse, queues | `sc_thread.h`, `sc_ringbuf.h` |
+| | characters instead of bytes: UTF-8 | `sc_utf8.h` |
+| | logging to console, file, network and syslog; JSON, rotation, in the background | `sc_log.h` |
+| | a picture of every allocation | `sc_memviz.h` |
+
+## See your memory
+
+Define `SC_MEMVIZ`, and a program can write a page that shows every block: where it
+was, how long it lived, and who allocated it. This is an arena that is reset after
+each frame:
+
+![Memory in use and a map of all blocks over time](docs/images/memory-map.png)
 
 ## Compared with plain C
 
@@ -108,7 +119,7 @@ Copy the [`include/`](include) folder into your project, or use CMake:
 include(FetchContent)
 FetchContent_Declare(SaferCode
     GIT_REPOSITORY https://github.com/attilatorda/SaferCode.git
-    GIT_TAG        v1.1.0)
+    GIT_TAG        v1.2.0)
 FetchContent_MakeAvailable(SaferCode)
 
 target_link_libraries(app PRIVATE SaferCode::safercode)

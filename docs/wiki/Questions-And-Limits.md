@@ -9,7 +9,8 @@ sanitizers. SaferCode needs C11.
 ## Is it thread-safe?
 
 - `ALLOC` and `FREE` are, like `malloc`. Each thread has its own scopes.
-- The sentinel and the logger are.
+- The sentinel, the logger and `sc_queue_t` are. `sc_ringbuf_t` is for one thread that
+  writes and one that reads.
 - An arena, a container, a string, a builder or a memory file belongs to one thread
   at a time. `SC_POOL_THREAD_SAFE` gives every pool a lock.
 - Counting the owners of an object (`sc_rc.h`) is.

@@ -10,7 +10,10 @@ foreach(EXAMPLE
     09_csv_to_json
     10_context_alloc
     11_containers
+    12_threads
+    13_memory_map
 )
     sc_add_executable(example_${EXAMPLE} ${EXAMPLE}/main.c)
     sc_run_as_test(example.${EXAMPLE} example_${EXAMPLE})
 endforeach()
+target_compile_definitions(example_13_memory_map PRIVATE SC_MEMVIZ)

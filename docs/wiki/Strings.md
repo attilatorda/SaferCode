@@ -97,7 +97,36 @@ FREE(path);
 
 In an arena or stack scope the newest string grows in place.
 
-## Text encodings
+## UTF-8
 
-Everything works on bytes. UTF-8 text passes through unchanged, and searching and
-splitting it is safe. Upper and lower case cover A to Z only.
+Everything above works on bytes. That is safe for UTF-8: searching, splitting and
+replacing never cut a character in half. Use `sc_utf8.h` where single characters
+matter:
+
+```c
+#include "sc_utf8.h"
+
+void example(sc_view_t text) {
+    printf("%d characters in %d bytes\n", (int)sc_utf8_count(text), (int)text.length);
+
+    sc_view_t rest = text;
+    uint32_t  c;
+    while (sc_utf8_next(&rest, &c)) printf("U+%04X ", (unsigned)c);
+
+    sc_view_t title = sc_utf8_cut(text, 80);     /* at most 80 bytes, no half character */
+    printf(SC_VIEW_FMT "\n", SC_VIEW_ARG(title));
+}
+```
+
+| | |
+|---|---|
+| `sc_utf8_valid(text)` | check what comes from outside |
+| `sc_utf8_repair(text)` | a valid copy, with U+FFFD for each broken part |
+| `sc_utf8_slice(text, start, count)` | like `sc_view_slice`, but counted in characters |
+| `sc_utf8_encode(c, out)`, `sc_sb_append_codepoint(&sb, c)` | from a number to UTF-8 |
+| `sc_utf8_to_utf16`, `sc_utf8_from_utf16` | for the Windows functions that end in `W` |
+
+Broken text is never an error and never read past its end.
+
+A character is a Unicode code point. What a reader sees as one letter can be several
+of them, such as an emoji with a skin tone. Upper and lower case cover A to Z only.

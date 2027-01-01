@@ -6,6 +6,7 @@
 #include "sc_log.h"
 #include "sc_map.h"
 #include "sc_memfile.h"
+#include "sc_memviz.h"
 #include "sc_optional.h"
 #include "sc_panic.h"
 #include "sc_platform.h"
@@ -14,10 +15,13 @@
 #include "sc_rc.h"
 #include "sc_reader.h"
 #include "sc_reftracker.h"
+#include "sc_ringbuf.h"
 #include "sc_sentinel.h"
 #include "sc_string.h"
 #include "sc_string_builder.h"
 #include "sc_sync.h"
+#include "sc_thread.h"
+#include "sc_utf8.h"
 #include "sc_vec.h"
 #include "sc_version.h"
 #include "sc_view.h"
@@ -31,6 +35,7 @@ SC_REQUIRE_VERSION(SC_FILE, 0, 12, 0);
 SC_REQUIRE_VERSION(SC_LOG, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_MAP, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_MEMFILE, 0, 10, 0);
+SC_REQUIRE_VERSION(SC_MEMVIZ, 1, 2, 0);
 SC_REQUIRE_VERSION(SC_OPTIONAL, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_PANIC, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_PLATFORM, 0, 10, 0);
@@ -39,10 +44,13 @@ SC_REQUIRE_VERSION(SC_RAII, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_RC, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_READER, 0, 12, 0);
 SC_REQUIRE_VERSION(SC_REFTRACKER, 0, 10, 0);
+SC_REQUIRE_VERSION(SC_RINGBUF, 1, 2, 0);
 SC_REQUIRE_VERSION(SC_SENTINEL, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_STRING, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_STRING_BUILDER, 0, 10, 0);
 SC_REQUIRE_VERSION(SC_SYNC, 0, 10, 0);
+SC_REQUIRE_VERSION(SC_THREAD, 1, 2, 0);
+SC_REQUIRE_VERSION(SC_UTF8, 1, 2, 0);
 SC_REQUIRE_VERSION(SC_VEC, 1, 1, 0);
 SC_REQUIRE_VERSION(SC_VIEW, 0, 12, 0);
 
