@@ -5,7 +5,7 @@
  * sc_platform.h
  * Small portability layer shared by the other SaferCode headers.
  *
- * @sc_version 1.0.0
+ * @sc_version 1.1.0
  *
  * You normally do not include this yourself. It provides:
  *   - SC_SHARED            one copy of a global per program, from a header
@@ -78,6 +78,13 @@
 #  define _SC_COLD_FUNCTION __declspec(noinline) static __inline
 #else
 #  define _SC_COLD_FUNCTION __attribute__((noinline, unused)) static
+#endif
+
+/* A function that a macro defines in the user's file, where it may stay unused. */
+#if SC_COMPILER_MSVC
+#  define _SC_GENERATED static __inline
+#else
+#  define _SC_GENERATED __attribute__((unused)) static inline
 #endif
 
 /* ======================================================================
@@ -218,7 +225,7 @@ static inline void _sc_atomic_store_size(volatile size_t *p, size_t v) {
 #endif
 
 #define SC_PLATFORM_VERSION_MAJOR 1
-#define SC_PLATFORM_VERSION_MINOR 0
+#define SC_PLATFORM_VERSION_MINOR 1
 #define SC_PLATFORM_VERSION_PATCH 0
 
 #endif /* SC_PLATFORM_H */

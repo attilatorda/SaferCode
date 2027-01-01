@@ -4,6 +4,10 @@
 #include "sc_file.h"
 #include "sc_panic.h"
 #include "sc_raii.h"
+#include "sc_optional.h"
+#include "sc_vec.h"
+
+SC_OPTIONAL_DEFINE(int);
 
 static void child_ok(void)            { puts("child ran"); }
 static void child_default_panic(void) { SC_PANIC("the sky is falling"); }
@@ -32,6 +36,18 @@ static void child_failed_check(void) {
     SC_CHECK(one + 1 == 3, "the impossible happened");
     puts("survived");
 }
+static int list_of_3[3] = { 1, 2, 3 };
+static volatile int minus_one = -1, three = 3;
+static void child_gets(void)     { printf("%d\n", GETS(list_of_3, three, 3)); }
+static void child_writes(void)   { sc_set_panic_handler(returning_handler); WRITES(list_of_3, minus_one, 3, 9); puts("survived"); }
+static void child_at(void)       { SC_AT(list_of_3, three) = 1; puts("survived"); }
+static void child_getm(void)     { printf("%d\n", GETM(list_of_3, 1, three - 3)); }
+static void child_unwrap(void)   { printf("%d\n", SC_UNWRAP(int, SC_NONE(int))); }
+static void child_vec_at(void)   { int *v = NULL; SC_VEC_PUSH(v, 1); SC_VEC_AT(v, three) = 1; puts("survived"); }
+static void child_vec_pop(void)  { int *v = NULL; printf("%d\n", SC_VEC_POP(v)); }
+static void child_vec_last(void) { int *v = NULL; printf("%d\n", SC_VEC_LAST(v)); }
+static void child_vec_remove(void) { int *v = NULL; SC_VEC_PUSH(v, 1); SC_VEC_REMOVE(v, 1); puts("survived"); }
+static void child_vec_insert(void) { int *v = NULL; SC_VEC_INSERT(v, 1, 5); puts("survived"); }
 static void child_take_lock(void) {
     sc_file_lock_t lock;
     int rc = sc_file_lock(&lock, "file_lock2.tmp");
@@ -70,6 +86,10 @@ int run_child_function(const char *name) {
         { "leak", child_leak },
         { "failed_check", child_failed_check },
         { "take_lock", child_take_lock },
+        { "gets", child_gets }, { "writes", child_writes }, { "at", child_at }, { "getm", child_getm },
+        { "unwrap", child_unwrap },
+        { "vec_at", child_vec_at }, { "vec_pop", child_vec_pop }, { "vec_last", child_vec_last },
+        { "vec_remove", child_vec_remove }, { "vec_insert", child_vec_insert },
         { "context_double_free", child_context_double_free },
     };
     for (size_t i = 0; i < sizeof children / sizeof children[0]; i++) {
