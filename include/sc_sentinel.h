@@ -5,7 +5,7 @@
  * sc_sentinel.h
  * Debug allocator that catches heap corruption and invalid frees.
  *
- * @sc_version 1.1.0
+ * @sc_version 1.2.0
  *
  * Define SC_DEBUG_SENTINEL for the whole program (every .c file) to enable it.
  * Without it these functions are plain malloc/realloc/free.
@@ -381,8 +381,8 @@ static inline void _sc_sentinel_report_damage(const sc_sentinel_block *b, int da
                      : damage == _SC_SENTINEL_OVERFLOW  ? "OVERFLOW"
                                                         : "UNDERFLOW and OVERFLOW";
     (void)snprintf(msg, sizeof msg,
-                   "[SC_SENTINEL] %s at block size %zu, address %p, allocated at %s:%d",
-                   kind, b->user_size - b->hidden, (void*)(b->user_ptr + b->hidden),
+                   "[SC_SENTINEL] %s at block size %llu, address %p, allocated at %s:%d",
+                   kind, (unsigned long long)(b->user_size - b->hidden), (void*)(b->user_ptr + b->hidden),
                    b->file ? b->file : "unknown", b->line);
     _SC_SENTINEL_PRINT_STACK(b);
     _sc_sentinel_raise(msg);
@@ -454,11 +454,13 @@ static inline size_t sc_sentinel_report_leaks(void) {
     _sc_mutex_unlock(&_sc_sentinel.lock);
     if (found > 1) qsort(list, found, sizeof *list, _sc_sentinel_by_number);
     for (size_t i = 0; i < found; i++) {
-        fprintf(stderr, "[SC_SENTINEL] LEAK of %zu bytes, allocated at %s:%d\n",
-                list[i].user_size - list[i].hidden, list[i].file ? list[i].file : "unknown", list[i].line);
+        fprintf(stderr, "[SC_SENTINEL] LEAK of %llu bytes, allocated at %s:%d\n",
+                (unsigned long long)(list[i].user_size - list[i].hidden),
+                list[i].file ? list[i].file : "unknown", list[i].line);
         _SC_SENTINEL_PRINT_STACK(&list[i]);
     }
-    if (blocks > 0) fprintf(stderr, "[SC_SENTINEL] %zu blocks with %zu bytes were not freed\n", blocks, bytes);
+    if (blocks > 0) fprintf(stderr, "[SC_SENTINEL] %llu blocks with %llu bytes were not freed\n",
+                            (unsigned long long)blocks, (unsigned long long)bytes);
     SC_RAW_FREE(list);
     return blocks;
 }
@@ -679,7 +681,7 @@ static inline void sc_sentinel_free(void *ptr) {
 }
 
 #define SC_SENTINEL_VERSION_MAJOR 1
-#define SC_SENTINEL_VERSION_MINOR 1
+#define SC_SENTINEL_VERSION_MINOR 2
 #define SC_SENTINEL_VERSION_PATCH 0
 
 #endif /* SC_SENTINEL_H */
