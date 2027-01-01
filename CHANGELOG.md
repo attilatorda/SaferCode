@@ -4,6 +4,30 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - 2027-01-01
+
+A checker for your code, types for money and units, and the end of the old log names.
+
+### Added
+- `tools/sc_checker` works. It has 21 rules, among them memory that is used before a
+  test for `NULL`, files that an early `return` leaves open, headers that include each
+  other, and structs whose layout changed since the last release. It writes text, JSON
+  or SARIF, and needs only Python.
+- A companion library, `SaferCode::types` in CMake:
+  - `sc_money.h`: exact amounts of money. Overflow and mixed currencies are found, and
+    rounding is always your choice.
+  - `sc_units.h`: numbers with a unit. Mixing two units does not compile.
+- **Log:** `SC_LOG_STDERR` writes to standard error, for programs that print their
+  results on standard output.
+
+### Removed
+- **The log names without `sc_`**, which were deprecated in 0.10.0. They were in the way
+  of `<syslog.h>`. Put `sc_` or `SC_` in front: `log_init` is `sc_log_init`, and
+  `LOG_INFO` is `SC_LOG_INFO`. Nothing else in the library changed its name.
+
+### Fixed
+- The memory recorder forgot a block when `SC_REALLOC` could not make it larger.
+
 ## [1.3.0] - 2027-01-01
 
 Objects: interfaces, classes, signals, messages and components.

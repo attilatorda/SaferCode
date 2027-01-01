@@ -133,7 +133,7 @@ Copy the [`include/`](include) folder into your project, or use CMake:
 include(FetchContent)
 FetchContent_Declare(SaferCode
     GIT_REPOSITORY https://github.com/attilatorda/SaferCode.git
-    GIT_TAG        v1.3.0)
+    GIT_TAG        v2.0.0)
 FetchContent_MakeAvailable(SaferCode)
 
 target_link_libraries(app PRIVATE SaferCode::safercode)
@@ -164,7 +164,7 @@ ctest --test-dir build --output-on-failure
 CI runs the tests with GCC, Clang and MSVC on Linux, macOS and Windows, and with
 the address, undefined-behaviour and thread sanitizers. They cover 97% of the lines.
 
-`doxygen docs/Doxyfile` writes the API reference to `build/docs/api/`.
+`doxygen docs/Doxyfile` writes the API reference to `build/api/`.
 
 ## License
 

@@ -22,7 +22,7 @@ cl /std:c11 /Iinclude app.c                       # Windows, MSVC
 include(FetchContent)
 FetchContent_Declare(SaferCode
     GIT_REPOSITORY https://github.com/attilatorda/SaferCode.git
-    GIT_TAG        v1.3.0)
+    GIT_TAG        v2.0.0)
 FetchContent_MakeAvailable(SaferCode)
 
 target_link_libraries(app PRIVATE SaferCode::safercode)

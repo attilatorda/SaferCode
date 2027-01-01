@@ -2,10 +2,10 @@
 PROJECT_NAME     = "SaferCode"
 PROJECT_BRIEF    = "Memory safety building blocks for C"
 PROJECT_LOGO     = logo.png
-PROJECT_NUMBER   = 1.3.0
+PROJECT_NUMBER   = 2.0.0
 
 # Keep generated docs out of source-controlled docs/.
-OUTPUT_DIRECTORY = build/docs
+OUTPUT_DIRECTORY = build
 HTML_OUTPUT      = api
 
 INPUT            = include companion/include
