@@ -25,6 +25,9 @@ TEST(version_matches_the_build) {
     ASSERT_INT(SC_EXPECTED_MAJOR, SC_VERSION_MAJOR);
     ASSERT_INT(SC_EXPECTED_MINOR, SC_VERSION_MINOR);
     ASSERT_INT(SC_EXPECTED_PATCH, SC_VERSION_PATCH);
+    char text[32];
+    (void)snprintf(text, sizeof text, "%d.%d.%d", SC_EXPECTED_MAJOR, SC_EXPECTED_MINOR, SC_EXPECTED_PATCH);
+    ASSERT_STR(text, SC_VERSION_STRING);
     PASS();
 }
 TEST(version_numbers_sort) {

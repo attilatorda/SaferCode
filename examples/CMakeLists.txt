@@ -11,4 +11,5 @@ foreach(EXAMPLE
     10_context_alloc
 )
     sc_add_executable(example_${EXAMPLE} ${EXAMPLE}/main.c)
+    sc_run_as_test(example.${EXAMPLE} example_${EXAMPLE})
 endforeach()

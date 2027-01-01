@@ -16,3 +16,12 @@ function(sc_add_executable TARGET)
         target_compile_definitions(${TARGET} PRIVATE _CRT_SECURE_NO_WARNINGS)
     endif()
 endfunction()
+
+# sc_run_as_test(test_name target)
+# The program must end with 0. Each one gets a directory for the files it writes.
+function(sc_run_as_test NAME TARGET)
+    if(SAFERCODE_BUILD_TESTS)
+        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/run/${TARGET}")
+        add_test(NAME ${NAME} COMMAND ${TARGET} WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/run/${TARGET}")
+    endif()
+endfunction()

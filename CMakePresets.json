@@ -3,18 +3,46 @@
   "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
   "configurePresets": [
     {
+      "name": "debug",
+      "displayName": "Debug, with memory checks",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "release",
+      "displayName": "Release, with benchmarks",
+      "inherits": "debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "SAFERCODE_BUILD_BENCHMARKS": "ON" }
+    },
+    {
       "name": "gcc-ninja-debug",
       "displayName": "GCC + Ninja (Debug)",
-      "generator": "Ninja",
+      "inherits": "debug",
       "binaryDir": "${sourceDir}/build",
+      "cacheVariables": { "CMAKE_C_COMPILER": "gcc" }
+    },
+    {
+      "name": "coverage",
+      "displayName": "Test coverage (GCC)",
+      "inherits": "debug",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_C_COMPILER": "gcc"
+        "CMAKE_C_COMPILER": "gcc",
+        "SAFERCODE_COVERAGE": "ON",
+        "SAFERCODE_BUILD_EXAMPLES": "OFF"
       }
     }
   ],
   "buildPresets": [
-    { "name": "gcc-build", "configurePreset": "gcc-ninja-debug", "targets": ["all"] },
-    { "name": "gcc-test-all", "configurePreset": "gcc-ninja-debug", "targets": ["test_all"] }
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "gcc-build", "configurePreset": "gcc-ninja-debug" },
+    { "name": "coverage", "configurePreset": "coverage" }
+  ],
+  "testPresets": [
+    { "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 8 } },
+    { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true }, "execution": { "jobs": 8 } },
+    { "name": "gcc-test-all", "configurePreset": "gcc-ninja-debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 8 } },
+    { "name": "coverage", "configurePreset": "coverage", "output": { "outputOnFailure": true }, "execution": { "jobs": 8 } }
   ]
 }

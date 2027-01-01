@@ -43,3 +43,26 @@ endforeach()
 sc_add_executable(sc_test_headers headers_main.c ${_header_sources})
 # Strict C11 (-std=c11 rather than gnu11) hides POSIX functions.
 set_target_properties(sc_test_headers PROPERTIES C_EXTENSIONS OFF)
+
+# Install to a temporary folder, then build a small project against it. The
+# sanitizers and coverage flags would not reach that project.
+if(SAFERCODE_INSTALL AND NOT SAFERCODE_SANITIZE AND NOT SAFERCODE_COVERAGE)
+    set(_prefix "${CMAKE_CURRENT_BINARY_DIR}/packaging/prefix")
+    add_test(NAME package.install
+        COMMAND ${CMAKE_COMMAND} --install "${PROJECT_BINARY_DIR}" --config $<CONFIG> --prefix "${_prefix}")
+    set_tests_properties(package.install PROPERTIES FIXTURES_SETUP installed)
+    set(_ways package subdirectory)
+    find_package(PkgConfig QUIET)
+    if(PKG_CONFIG_FOUND AND NOT CMAKE_C_COMPILER_ID STREQUAL "MSVC" AND NOT CMAKE_C_SIMULATE_ID STREQUAL "MSVC")
+        list(APPEND _ways pkgconfig)
+    endif()
+    foreach(_how IN LISTS _ways)
+        add_test(NAME package.${_how} COMMAND ${CMAKE_COMMAND}
+            -DHOW=${_how} "-DPREFIX=${_prefix}" "-DSOURCE=${PROJECT_SOURCE_DIR}"
+            "-DDIR=${CMAKE_CURRENT_BINARY_DIR}/packaging/${_how}"
+            "-DGENERATOR=${CMAKE_GENERATOR}" "-DCOMPILER=${CMAKE_C_COMPILER}"
+            -DCONFIG=$<CONFIG> -DWANTED_VERSION=${PROJECT_VERSION}
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/packaging/run.cmake")
+        set_tests_properties(package.${_how} PROPERTIES FIXTURES_REQUIRED installed)
+    endforeach()
+endif()

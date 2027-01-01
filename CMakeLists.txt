@@ -24,13 +24,22 @@ else()
     set(SC_TOP_LEVEL OFF)
 endif()
 
-option(SC_DEBUG_SENTINEL "Enable sentinel memory checking" ON)
+set(SC_DEBUG_SENTINEL AUTO CACHE STRING
+    "Check memory with the sentinel allocator: ON, OFF, or AUTO for Debug builds only")
+set_property(CACHE SC_DEBUG_SENTINEL PROPERTY STRINGS AUTO ON OFF)
 set(SAFERCODE_SANITIZE "" CACHE STRING "Sanitizers for SaferCode's own tests, e.g. address,undefined")
 option(SAFERCODE_WERROR "Treat warnings in SaferCode's own code as errors" OFF)
 option(SAFERCODE_BUILD_TESTS "Build the SaferCode test suite" ${SC_TOP_LEVEL})
 option(SAFERCODE_BUILD_EXAMPLES "Build the SaferCode examples and tutorials" ${SC_TOP_LEVEL})
+option(SAFERCODE_BUILD_BENCHMARKS "Build the SaferCode benchmarks" OFF)
+option(SAFERCODE_COVERAGE "Measure test coverage (GCC only)" OFF)
+option(SAFERCODE_INSTALL "Generate the install target" ${SC_TOP_LEVEL})
 
 if(SC_TOP_LEVEL)
+    get_property(_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    if(NOT _multi_config AND NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE Debug CACHE STRING "Debug, Release, RelWithDebInfo or MinSizeRel" FORCE)
+    endif()
     set(CMAKE_C_STANDARD 11)
     set(CMAKE_C_STANDARD_REQUIRED ON)
     include(cmake/CompilerWarnings.cmake)
@@ -42,20 +51,32 @@ if(SC_TOP_LEVEL)
             add_link_options(-fsanitize=${SAFERCODE_SANITIZE})
         endif()
     endif()
+    if(SAFERCODE_COVERAGE)
+        # Without -fkeep-inline-functions, a function that no test calls would
+        # be missing from the report instead of counting as not covered.
+        add_compile_options(--coverage -O0 -fkeep-inline-functions)
+        add_link_options(--coverage)
+    endif()
 endif()
 
 # SaferCode is header-only; expose its include/ directory as an INTERFACE library.
+# Link to SaferCode::safercode, which works with add_subdirectory() and with
+# find_package().
+include(GNUInstallDirs)
 add_library(safercode INTERFACE)
+add_library(SaferCode::safercode ALIAS safercode)
 target_include_directories(safercode INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/safercode>
 )
-if(SC_DEBUG_SENTINEL)
+if(SC_DEBUG_SENTINEL STREQUAL "AUTO")
+    target_compile_definitions(safercode INTERFACE $<$<CONFIG:Debug>:SC_DEBUG_SENTINEL>)
+elseif(SC_DEBUG_SENTINEL)
     target_compile_definitions(safercode INTERFACE SC_DEBUG_SENTINEL)
 endif()
 
-if(MINGW)
-    # C99 printf formats such as %zu.
+if(WIN32)
+    # MinGW: C99 printf formats such as %zu. Other compilers ignore it.
     target_compile_definitions(safercode INTERFACE __USE_MINGW_ANSI_STDIO=1)
 endif()
 
@@ -68,9 +89,16 @@ elseif(WIN32)
     target_link_libraries(safercode INTERFACE ws2_32)
 endif()
 
+if(SAFERCODE_INSTALL)
+    include(cmake/Install.cmake)
+endif()
 if(SAFERCODE_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
+    add_subdirectory(compare)
+endif()
+if(SAFERCODE_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
 endif()
 if(SAFERCODE_BUILD_EXAMPLES)
     add_subdirectory(examples)
