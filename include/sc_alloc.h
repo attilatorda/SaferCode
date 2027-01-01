@@ -5,7 +5,7 @@
  * sc_alloc.h
  * ALLOC: one allocation macro that uses whatever memory the caller chose.
  *
- * @sc_version 1.2.0
+ * @sc_version 1.3.0
  *
  * Write a function once, with ALLOC instead of malloc:
  *
@@ -301,6 +301,11 @@ static inline void _sc_free_at(void *ptr, const char *file, int line) {
     owner->ops->release(owner, b, size + sizeof *b, file, line);
 }
 
+/* Where a valid block came from. */
+static inline sc_allocator_t *_sc_block_owner(const void *ptr) {
+    return ((const _sc_block_t*)ptr - 1)->f.owner;
+}
+
 /* A new block comes from `fresh`; an existing one stays with its owner. */
 static inline void *_sc_realloc_at(sc_allocator_t *fresh, void *ptr, size_t size,
                                    const char *file, int line) {
@@ -363,7 +368,7 @@ static inline size_t sc_alloc_size(void *ptr) {
 }
 
 #define SC_ALLOC_VERSION_MAJOR 1
-#define SC_ALLOC_VERSION_MINOR 2
+#define SC_ALLOC_VERSION_MINOR 3
 #define SC_ALLOC_VERSION_PATCH 0
 
 #endif /* SC_ALLOC_H */

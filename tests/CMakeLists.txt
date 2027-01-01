@@ -48,6 +48,23 @@ sc_add_executable(sc_test_headers headers_main.c ${_header_sources})
 # Strict C11 (-std=c11 rather than gnu11) hides POSIX functions.
 set_target_properties(sc_test_headers PROPERTIES C_EXTENSIONS OFF)
 
+# Mistakes that must not compile. With MSVC, the compiler only works outside of the
+# build if its environment is set up, so leave it out.
+if(NOT CMAKE_C_COMPILER_ID STREQUAL "MSVC")
+    set(_compile ${CMAKE_C_COMPILER} -std=c11 -fsyntax-only "-I${PROJECT_SOURCE_DIR}/include")
+    if(CMAKE_OSX_SYSROOT)
+        list(APPEND _compile -isysroot "${CMAKE_OSX_SYSROOT}")
+    endif()
+    list(APPEND _compile "${CMAKE_CURRENT_SOURCE_DIR}/misuse.c")
+    add_test(NAME misuse.none COMMAND ${_compile})
+    add_test(NAME misuse.wrong_parent COMMAND ${_compile} -DWRONG_PARENT)
+    add_test(NAME misuse.parent_not_first COMMAND ${_compile} -DPARENT_NOT_FIRST)
+    add_test(NAME misuse.newer_version COMMAND ${_compile} -DNEWER_VERSION)
+    set_tests_properties(misuse.wrong_parent PROPERTIES PASS_REGULAR_EXPRESSION "dog must begin with")
+    set_tests_properties(misuse.parent_not_first PROPERTIES PASS_REGULAR_EXPRESSION "cat must begin with")
+    set_tests_properties(misuse.newer_version PROPERTIES PASS_REGULAR_EXPRESSION "error: static")
+endif()
+
 # Install to a temporary folder, then build a small project against it. The
 # sanitizers and coverage flags would not reach that project.
 if(SAFERCODE_INSTALL AND NOT SAFERCODE_SANITIZE AND NOT SAFERCODE_COVERAGE)
