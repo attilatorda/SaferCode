@@ -19,11 +19,12 @@ jobs:
       matrix:
         include:
           - { name: Linux GCC,           os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc }
-          - { name: Linux GCC release,   os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc -DSC_DEBUG_SENTINEL=OFF, config: Release }
+          - { name: Linux GCC release,   os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc -DSAFERCODE_BUILD_BENCHMARKS=ON, config: Release }
           - { name: Linux Clang,         os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=clang }
           - { name: Address and UB sanitizer, os: ubuntu-latest, args: '-G Ninja -DCMAKE_C_COMPILER=clang -DSAFERCODE_SANITIZE=address,undefined' }
           - { name: Thread sanitizer,    os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=clang -DSAFERCODE_SANITIZE=thread }
           - { name: macOS Clang,         os: macos-latest,   args: "" }
+          - { name: Coverage,            os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc -DSAFERCODE_COVERAGE=ON -DSAFERCODE_BUILD_EXAMPLES=OFF, coverage: true }
           - { name: Windows MSVC,        os: windows-latest, args: "" }
           - { name: Windows MinGW,       os: windows-latest, args: -G Ninja -DCMAKE_C_COMPILER=gcc }
     env:
@@ -44,6 +45,9 @@ jobs:
       - name: Test
         shell: bash
         run: ctest --test-dir build -C ${{ env.CONFIG }} --output-on-failure --timeout 120 -j 4 2>&1 | tee test.log
+      - name: Coverage
+        if: matrix.coverage
+        run: python3 tools/coverage.py build --min 95 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Show the errors on the summary page
         if: failure()
         shell: bash
