@@ -1,6 +1,8 @@
 #include "sc_test.h"
+#define SC_LOG_SYSLOG_PATH "syslog.tmp"
 #include "sc_log.h"
 #include "sc_test_net.h"
+#include "sc_thread.h"
 
 static char text[8192];
 static char address[64];
@@ -222,9 +224,247 @@ TEST(log_out_of_memory_cuts_the_message) {
     sc_log_message(SC_LOG_INFO, "%s", big);
     sc_log_close();
     long n = sc_test_read_file(path, text, sizeof text);
-    ASSERT_INT(1023, n);
+    ASSERT_INT(29 + 1023 + 1, n);
     ASSERT_INT('\n', text[n - 1]);
     remove(path);
+    PASS();
+}
+
+/* ---- JSON ---- */
+TEST(log_json_lines) {
+    const char *path = "log_json.tmp";
+    remove(path);
+    ASSERT_INT(0, sc_log_init(SC_LOG_FILE, SC_LOG_DEBUG, path));
+    sc_log_set_format(SC_LOG_JSON);
+    sc_log_message(SC_LOG_WARN, "a \"quote\", a \\, a\nb\tc\r\x01\x7f");
+    sc_log_message(SC_LOG_INFO, "Z\xC3\xBCrich \xFF!");
+    sc_log_set_format(SC_LOG_TEXT);
+    sc_log_message(SC_LOG_INFO, "plain");
+    sc_log_close();
+    ASSERT(sc_test_read_file(path, text, sizeof text) > 0);
+    ASSERT_INT(0, strncmp(text, "{\"time\":\"20", 11));
+    ASSERT_INT('T', text[19]);
+    ASSERT_CONTAINS(text, "Z\",\"level\":\"WARN\",\"message\":\"a \\\"quote\\\", a \\\\, a\\nb\\tc\\r\\u0001\\u007f\"}\n{");
+    ASSERT_CONTAINS(text, "\"level\":\"INFO\",\"message\":\"Z\xC3\xBCrich \xEF\xBF\xBD!\"}\n[");
+    ASSERT_CONTAINS(text, "] [INFO] plain\n");
+    remove(path);
+    PASS();
+}
+TEST(log_json_long_and_out_of_memory) {
+    const char *path = "log_json2.tmp";
+    static char big[901];
+    memset(big, 1, sizeof big - 1);                    /* six bytes each */
+    remove(path);
+    ASSERT_INT(0, sc_log_init(SC_LOG_FILE, SC_LOG_DEBUG, path));
+    sc_log_set_format(SC_LOG_JSON);
+    sc_log_message(SC_LOG_INFO, "%s", big);
+    sc_test_fail_alloc(0);
+    sc_log_message(SC_LOG_INFO, "%s", big);
+    ASSERT(sc_test_alloc_failed());
+    sc_log_close();
+    size_t n = (size_t)sc_test_read_file(path, text, sizeof text);
+    const char *second = strchr(text, '\n');
+    ASSERT(second != NULL);
+    ASSERT((size_t)(second - text) > 900 * 6);
+    size_t rest = n - (size_t)(second + 1 - text);
+    ASSERT(rest > 900 && rest <= 1024);                /* cut, but still JSON */
+    ASSERT_STR("\\u0001\"}\n", text + n - 9);
+    remove(path);
+    PASS();
+}
+
+/* ---- rotation ---- */
+static int exists(const char *path) { FILE *f = fopen(path, "rb"); if (f) (void)fclose(f); return f != NULL; }
+TEST(log_rotation) {
+    static const char *const files[] = { "log_rot.tmp", "log_rot.tmp.1", "log_rot.tmp.2", "log_rot.tmp.3" };
+    for (int i = 0; i < 4; i++) remove(files[i]);
+    ASSERT_INT(0, sc_log_init(SC_LOG_FILE, SC_LOG_INFO, files[0]));
+    sc_log_set_rotation(100, 2);                       /* a line has 35 bytes: two fit */
+    for (int i = 0; i < 9; i++) sc_log_message(SC_LOG_INFO, "%d", i);
+    ASSERT(sc_test_read_file(files[0], text, sizeof text) > 0);
+    ASSERT_CONTAINS(text, "[INFO] 8\n");
+    ASSERT(sc_test_read_file(files[1], text, sizeof text) > 0);
+    ASSERT_CONTAINS(text, "[INFO] 5\n");
+    ASSERT(strstr(text, "[INFO] 2\n") == NULL);
+    ASSERT(sc_test_read_file(files[2], text, sizeof text) > 0);
+    ASSERT_CONTAINS(text, "[INFO] 0\n");
+    /* a line that is too long gets a file of its own */
+    sc_log_message(SC_LOG_INFO, "%0120d", 1);
+    sc_log_message(SC_LOG_INFO, "after");
+    ASSERT(!exists(files[3]));
+    sc_log_close();
+    /* the size of an existing file counts */
+    ASSERT_INT(0, sc_log_init(SC_LOG_FILE, SC_LOG_INFO, files[0]));
+    sc_log_set_rotation(50, 0);
+    sc_log_message(SC_LOG_INFO, "fresh start");
+    sc_log_close();
+    ASSERT(sc_test_read_file(files[0], text, sizeof text) > 0);
+    ASSERT(strstr(text, "after") == NULL);
+    ASSERT_CONTAINS(text, "fresh start");
+    for (int i = 0; i < 4; i++) remove(files[i]);
+    PASS();
+}
+
+/* ---- syslog ---- */
+TEST(log_syslog_over_udp) {
+    _sc_socket_t s;
+    int port = 0, year = 0;
+    static char big[10001];
+    ASSERT_INT(0, sc_test_udp_open(&s, &port));
+    ASSERT_INT(0, sc_log_init(SC_LOG_SYSLOG, SC_LOG_DEBUG, local(port, "")));
+    sc_log_set_name("my app\x01");
+    sc_log_set_format(SC_LOG_JSON);                    /* no effect here */
+    sc_log_message(SC_LOG_ERROR, "disk %d%% full", 99);
+    ASSERT(sc_test_udp_receive(s, text, sizeof text) > 0);
+    ASSERT_INT(1, sscanf(text, "<11>1 %d-", &year));
+    ASSERT(year >= 2026);
+    ASSERT(strstr(text, " - my_app_") == NULL);        /* it knows the host name */
+    ASSERT_CONTAINS(text, " my_app_ ");
+    ASSERT_STR(" - - disk 99% full", strstr(text, " - - "));
+    static const char *const priority[] = { "<15>", "<14>", "<12>", "<11>" };
+    for (int level = 0; level < 4; level++) {
+        sc_log_message((sc_log_level_t)level, "x");
+        ASSERT(sc_test_udp_receive(s, text, sizeof text) > 0);
+        ASSERT_INT(0, strncmp(text, priority[level], 4));
+    }
+    memset(big, 'y', sizeof big - 1);
+    sc_log_message(SC_LOG_INFO, "%s", big);            /* cut to what a packet can hold */
+    static char packet[12000];
+    int n = sc_test_udp_receive(s, packet, sizeof packet);
+    ASSERT(n > 8000 && n < 8512);
+    sc_log_close();
+    sc_test_udp_close(s);
+    ASSERT_INT(-1, sc_log_init(SC_LOG_SYSLOG, SC_LOG_INFO, "no port"));
+    ASSERT_INT(-1, sc_log_init(SC_LOG_SYSLOG, SC_LOG_INFO, ""));
+    PASS();
+}
+TEST(log_syslog_of_this_computer) {
+#ifdef _WIN32
+    ASSERT_INT(-1, sc_log_init(SC_LOG_SYSLOG, SC_LOG_INFO, NULL));
+#else
+    struct sockaddr_un addr;
+    remove("syslog.tmp");
+    remove("syslog_fallback.tmp");
+    ASSERT_INT(0, sc_log_init(SC_LOG_SYSLOG, SC_LOG_INFO, NULL));
+    ASSERT_INT(0, sc_log_set_fallback(SC_LOG_FILE, "syslog_fallback.tmp"));
+    sc_log_message(SC_LOG_INFO, "nobody listens");
+    sc_log_close();
+    ASSERT(sc_test_read_file("syslog_fallback.tmp", text, sizeof text) > 0);
+    ASSERT_CONTAINS(text, "nobody listens");
+    remove("syslog_fallback.tmp");
+
+    int s = socket(AF_UNIX, SOCK_DGRAM, 0);
+    ASSERT(s >= 0);
+    _sc_socket_configure(s);
+    memset(&addr, 0, sizeof addr);
+    addr.sun_family = AF_UNIX;
+    memcpy(addr.sun_path, "syslog.tmp", 11);
+    ASSERT_INT(0, bind(s, (struct sockaddr*)&addr, sizeof addr));
+    ASSERT_INT(0, sc_log_init(SC_LOG_SYSLOG, SC_LOG_INFO, NULL));
+    sc_log_set_name("app");
+    sc_log_message(SC_LOG_WARN, "hello");
+    ASSERT(sc_test_udp_receive(s, text, sizeof text) > 0);
+    sc_log_close();
+    (void)close(s);
+    remove("syslog.tmp");
+    /* <12>Jan  1 12:00:00 app[123]: hello */
+    ASSERT_INT(0, strncmp(text, "<12>", 4));
+    ASSERT_INT(':', text[13]);
+    ASSERT_INT(0, strncmp(text + 19, " app[", 5));
+    ASSERT_STR("]: hello", strstr(text, "]:"));
+#endif
+    PASS();
+}
+
+/* ---- the background thread ---- */
+static size_t count_lines(const char *path, const char *part) {
+    static char line[2048];
+    size_t n = 0;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    while (fgets(line, sizeof line, f)) n += strstr(line, part) != NULL;
+    (void)fclose(f);
+    return n;
+}
+static int log_many(void *arg) {
+    for (int i = 0; i < 500; i++) sc_log_message(SC_LOG_INFO, "thread %d message %03d.", *(int*)arg, i);
+    return 0;
+}
+TEST(log_async_keeps_everything_in_order) {
+    const char *path = "log_async.tmp";
+    sc_thread_t t[3];
+    int id[3] = { 0, 1, 2 }, next[3] = { 0, 0, 0 }, wrong = 0;
+    remove(path);
+    ASSERT_INT(0, sc_log_init(SC_LOG_FILE, SC_LOG_INFO, path));
+    ASSERT_INT(-1, sc_log_start_async(0, SC_LOG_WAIT));
+    ASSERT_INT(0, sc_log_start_async(8, SC_LOG_WAIT));
+    ASSERT_INT(-1, sc_log_start_async(8, SC_LOG_WAIT));
+    for (int i = 0; i < 3; i++) ASSERT_INT(0, sc_thread_start(&t[i], log_many, &id[i]));
+    for (int i = 0; i < 3; i++) ASSERT_INT(0, sc_thread_join(&t[i], NULL));
+    sc_log_message(SC_LOG_INFO, "%01500d", 1);
+    sc_log_flush();
+    ASSERT_INT(1501, count_lines(path, "[INFO]"));
+    sc_log_close();
+    FILE *f = fopen(path, "rb");
+    ASSERT(f != NULL);
+    for (char line[2048]; fgets(line, sizeof line, f); ) {
+        int who, n;
+        const char *at = strstr(line, "thread ");
+        if (!at) continue;
+        if (sscanf(at, "thread %d message %d.", &who, &n) != 2 || n != next[who]++) wrong++;
+    }
+    (void)fclose(f);
+    ASSERT_INT(0, wrong);
+    remove(path);
+    PASS();
+}
+TEST(log_async_drops_and_tells) {
+    const char *path = "log_drop.tmp";
+    remove(path);
+    ASSERT_INT(0, sc_log_init(SC_LOG_FILE, SC_LOG_INFO, path));
+    ASSERT_INT(0, sc_log_start_async(4, SC_LOG_DROP));
+    _sc_mutex_lock(&_sc_logger.queue_lock);            /* the writer pretends to be busy */
+    _sc_logger.waiting += 4;
+    _sc_mutex_unlock(&_sc_logger.queue_lock);
+    for (int i = 0; i < 3; i++) sc_log_message(SC_LOG_INFO, "lost");
+    _sc_mutex_lock(&_sc_logger.queue_lock);
+    _sc_logger.waiting -= 4;
+    _sc_mutex_unlock(&_sc_logger.queue_lock);
+    sc_log_message(SC_LOG_INFO, "kept");
+    sc_log_close();
+    ASSERT_INT(0, count_lines(path, "lost"));
+    ASSERT_INT(1, count_lines(path, "kept"));
+    ASSERT(count_lines(path, "[WARN]") >= 1);
+    ASSERT_INT(count_lines(path, "[WARN]"), count_lines(path, "log messages were dropped"));
+    remove(path);
+    PASS();
+}
+TEST(log_async_out_of_memory) {
+    const char *path = "log_async2.tmp";
+    remove(path);
+    sc_test_fail_alloc(0);
+    ASSERT_INT(-1, sc_log_start_async(4, SC_LOG_WAIT));
+    ASSERT_INT(0, sc_log_init(SC_LOG_FILE, SC_LOG_INFO, path));
+    ASSERT_INT(0, sc_log_start_async(4, SC_LOG_WAIT));
+    sc_log_message(SC_LOG_INFO, "first");
+    sc_log_flush();
+    sc_test_fail_alloc(0);
+    sc_log_message(SC_LOG_INFO, "second");             /* written directly */
+    ASSERT(sc_test_alloc_failed());
+    ASSERT_INT(1, count_lines(path, "second"));
+    sc_log_stop_async();
+    sc_log_stop_async();
+    sc_log_message(SC_LOG_INFO, "third");
+    ASSERT_INT(3, count_lines(path, "[INFO]"));
+    sc_log_close();
+    remove(path);
+    PASS();
+}
+TEST(log_async_is_written_at_exit) {
+    remove("log_exit.tmp");
+    ASSERT_INT(0, sc_test_run_child("log_async_exit", text, sizeof text));
+    ASSERT_INT(50, count_lines("log_exit.tmp", "on the way out"));
+    remove("log_exit.tmp");
     PASS();
 }
 TEST(log_old_names_still_work) {
@@ -253,5 +493,14 @@ void log_suite(void) {
     RUN_TEST(log_http_errors_use_the_fallback);
     RUN_TEST(log_threads_do_not_mix_lines);
     RUN_TEST(log_out_of_memory_cuts_the_message);
+    RUN_TEST(log_json_lines);
+    RUN_TEST(log_json_long_and_out_of_memory);
+    RUN_TEST(log_rotation);
+    RUN_TEST(log_syslog_over_udp);
+    RUN_TEST(log_syslog_of_this_computer);
+    RUN_TEST(log_async_keeps_everything_in_order);
+    RUN_TEST(log_async_drops_and_tells);
+    RUN_TEST(log_async_out_of_memory);
+    RUN_TEST(log_async_is_written_at_exit);
     RUN_TEST(log_old_names_still_work);
 }

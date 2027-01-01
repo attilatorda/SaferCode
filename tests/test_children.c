@@ -2,6 +2,7 @@
 #include "sc_test.h"
 #include "sc_arena.h"
 #include "sc_file.h"
+#include "sc_log.h"
 #include "sc_panic.h"
 #include "sc_raii.h"
 #include "sc_optional.h"
@@ -67,6 +68,11 @@ static void child_leak(void) {
     char *p = (char*)ALLOC(100), *q = (char*)SC_ALLOC(23);
     if (p && q) { p[0] = 1; q[0] = 2; }
 }
+static void child_log_async_exit(void) {
+    if (sc_log_init(SC_LOG_FILE, SC_LOG_INFO, "log_exit.tmp") != 0) return;
+    if (sc_log_start_async(100, SC_LOG_WAIT) != 0) return;
+    for (int i = 0; i < 50; i++) sc_log_message(SC_LOG_INFO, "on the way out");
+}
 static void child_double_free(void) {
     char *p = (char*)SC_ALLOC(8);
     SC_FREE(p);
@@ -84,6 +90,7 @@ int run_child_function(const char *name) {
         { "overflow", child_overflow },
         { "double_free", child_double_free },
         { "leak", child_leak },
+        { "log_async_exit", child_log_async_exit },
         { "failed_check", child_failed_check },
         { "take_lock", child_take_lock },
         { "gets", child_gets }, { "writes", child_writes }, { "at", child_at }, { "getm", child_getm },
