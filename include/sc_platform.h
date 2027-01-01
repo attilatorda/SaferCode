@@ -73,6 +73,13 @@
 #  define SC_PRINTF_LIKE(fmt_index, first_arg)
 #endif
 
+/* A function in a header that is called rarely and should not be inlined. */
+#if SC_COMPILER_MSVC
+#  define _SC_COLD_FUNCTION __declspec(noinline) static __inline
+#else
+#  define _SC_COLD_FUNCTION __attribute__((noinline, unused)) static
+#endif
+
 /* ======================================================================
  * SC_SHARED: a global defined in a header, one instance per program
  *

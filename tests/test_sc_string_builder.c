@@ -70,6 +70,20 @@ TEST(builder_errors_are_sticky) {
     sc_string_free(s);
     PASS();
 }
+TEST(builder_rejects_sizes_that_cannot_fit) {
+    volatile size_t sizes[] = { SIZE_MAX, SIZE_MAX - 3, (size_t)UINT32_MAX + 1 };
+    for (int i = 0; i < 3; i++) {
+        sc_string_builder_t sb;
+        sc_sb_init(&sb, 8);
+        ASSERT_INT(0, sc_sb_append_cstr(&sb, "abcd"));
+        if (sizes[i] > 8) ASSERT_INT(-1, sc_sb_append(&sb, "x", sizes[i]));
+        else              sb.failed = 1;      /* 32-bit: the sum wrapped around */
+        ASSERT(!sc_sb_ok(&sb));
+        ASSERT_INT(4, sb.len);
+        sc_sb_free(&sb);
+    }
+    PASS();
+}
 TEST(builder_null_arguments) {
     sc_string_builder_t sb;
     sc_sb_init(&sb, 0);
@@ -155,6 +169,7 @@ void string_builder_suite(void) {
     RUN_TEST(builder_uses_the_requested_capacity);
     RUN_TEST(builder_grows_to_a_large_text);
     RUN_TEST(builder_errors_are_sticky);
+    RUN_TEST(builder_rejects_sizes_that_cannot_fit);
     RUN_TEST(builder_null_arguments);
     RUN_TEST(builder_in_an_arena);
     RUN_TEST(builder_fixed_arena_fills_up);

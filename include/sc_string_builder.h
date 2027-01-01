@@ -72,16 +72,20 @@ fail:
     return -1;
 }
 
-/* Make room for `extra` more bytes. */
-static inline int _sc_sb_reserve(sc_string_builder_t *sb, size_t extra) {
+/* Not inlined, so that appending to a buffer with enough room stays fast. */
+_SC_COLD_FUNCTION int _sc_sb_grow(sc_string_builder_t *sb, size_t extra) {
     size_t needed;
     if (sb->failed) return -1;
-    if (sb->buf && extra <= sb->cap - sb->len) return 0;
     if (sc_size_add(sb->len, extra, &needed) != 0 || needed > UINT32_MAX) {
         sb->failed = 1;
         return -1;
     }
     return _sc_sb_resize(sb, _sc_grow_capacity(sb->cap, needed, 64));
+}
+/* Make room for `extra` more bytes. */
+static inline int _sc_sb_reserve(sc_string_builder_t *sb, size_t extra) {
+    if (!sb->failed && sb->buf && extra <= sb->cap - sb->len) return 0;
+    return _sc_sb_grow(sb, extra);
 }
 
 /* ======================================================================
