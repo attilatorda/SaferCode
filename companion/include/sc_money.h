@@ -28,7 +28,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
 
 #include "sc_panic.h"
@@ -142,13 +141,18 @@ static inline sc_money_t sc_money_parse(sc_view_t text, sc_currency_t currency) 
 /* Write "19.99 EUR" and return `out`. Invalid amounts give "invalid". */
 static inline const char *sc_money_text(sc_money_t m, char out[SC_MONEY_TEXT]) {
     if (!sc_money_ok(m)) return strcpy(out, "invalid");
-    uint64_t    power = _sc_money_power(m.currency.decimals), size = _sc_money_size(m.minor);
-    const char *sign  = m.minor < 0 ? "-" : "";
-    if (m.currency.decimals == 0)
-        (void)snprintf(out, SC_MONEY_TEXT, "%s%llu %.3s", sign, (unsigned long long)size, m.currency.code);
-    else
-        (void)snprintf(out, SC_MONEY_TEXT, "%s%llu.%0*llu %.3s", sign, (unsigned long long)(size / power),
-                       (int)m.currency.decimals, (unsigned long long)(size % power), m.currency.code);
+    char     digits[20];                       /* from the last one to the first */
+    int      count = 0, length = 0, decimals = m.currency.decimals;
+    uint64_t size = _sc_money_size(m.minor);
+    for (; size > 0 || count <= decimals; size /= 10) digits[count++] = (char)('0' + size % 10);
+    if (m.minor < 0) out[length++] = '-';
+    while (count > 0) {
+        out[length++] = digits[--count];
+        if (count > 0 && count == decimals) out[length++] = '.';
+    }
+    out[length++] = ' ';
+    for (int i = 0; i < 3 && m.currency.code[i]; i++) out[length++] = m.currency.code[i];
+    out[length] = '\0';
     return out;
 }
 
