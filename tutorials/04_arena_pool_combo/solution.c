@@ -28,12 +28,21 @@ void process_request(AppContext *ctx, int request_id) {
 
     /* Allocate permanent item from main arena */
     Item *item = sc_arena_alloc(&ctx->main, sizeof(Item));
+    if (!item) {
+        printf("  Out of memory\n");
+        return;
+    }
     snprintf(item->name, sizeof(item->name), "Item-%d", request_id);
     item->value = request_id * 100;
 
     /* Allocate temporary working strings from pool */
     char *temp1 = sc_arena_strdup(&ctx->pool, "Temporary string 1");
     char *temp2 = sc_arena_strdup(&ctx->pool, "Temporary string 2");
+    if (!temp1 || !temp2) {
+        printf("  Out of memory\n");
+        sc_arena_reset(&ctx->pool);
+        return;
+    }
 
     printf("  Allocated item: %s (value=%d)\n", item->name, item->value);
     printf("  Created temporary strings: '%s', '%s'\n", temp1, temp2);
@@ -53,8 +62,11 @@ int main(void) {
 
     /* Create application context */
     AppContext ctx;
-    sc_arena_init(&ctx.main, 2048);
-    sc_arena_init(&ctx.pool, 1024);
+    if (sc_arena_init(&ctx.main, 2048) != 0) return 1;
+    if (sc_arena_init(&ctx.pool, 1024) != 0) {
+        sc_arena_destroy(&ctx.main);
+        return 1;
+    }
 
     printf("\nApplication started\n");
     printf("Main arena: %zu bytes capacity\n", sc_arena_capacity(&ctx.main));

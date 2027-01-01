@@ -20,6 +20,7 @@ int main(void) {
 
     /* Create an object */
     MyObject *obj = malloc(sizeof(MyObject));
+    if (!obj) return 1;
     snprintf(obj->name, sizeof(obj->name), "MyObject");
     obj->value = 42;
     sc_reftracker_init(&obj->tracker);

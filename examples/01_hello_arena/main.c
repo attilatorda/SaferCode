@@ -23,6 +23,11 @@ int main(void) {
     char *hello = sc_arena_strdup(&arena, "Hello");
     char *world = sc_arena_strdup(&arena, "World");
     char *exclaim = sc_arena_strdup(&arena, "!");
+    if (!hello || !world || !exclaim) {
+        fprintf(stderr, "Out of memory\n");
+        sc_arena_destroy(&arena);
+        return 1;
+    }
 
     /* Print them */
     printf("%s %s%s\n", hello, world, exclaim);
@@ -39,7 +44,7 @@ int main(void) {
 
     /* Allocate again - reuses the same memory */
     char *reused = sc_arena_strdup(&arena, "Reused memory!");
-    printf("%s\n", reused);
+    if (reused) printf("%s\n", reused);
 
     /* Clean up */
     sc_arena_destroy(&arena);

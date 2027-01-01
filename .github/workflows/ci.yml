@@ -37,7 +37,10 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ env.CONFIG }} -DSAFERCODE_WERROR=ON ${{ matrix.args }}
       - name: Build
         shell: bash
-        run: cmake --build build --config ${{ env.CONFIG }} --parallel 2>&1 | tee build.log
+        # With Ninja, keep going after an error so that one run shows all of them.
+        run: |
+          [ -f build/build.ninja ] && keep_going="-- -k 0"
+          cmake --build build --config ${{ env.CONFIG }} --parallel ${keep_going:-} 2>&1 | tee build.log
       - name: Test
         shell: bash
         run: ctest --test-dir build -C ${{ env.CONFIG }} --output-on-failure --timeout 120 -j 4 2>&1 | tee test.log

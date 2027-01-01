@@ -30,6 +30,7 @@ static void wrap_and_print(const char *text, size_t width) {
     }
 
     SC_String *wrapped = sc_sb_finish(&out);
+    if (!wrapped) return;   /* one check covers all the appends */
     printf("%.*s\n", (int)wrapped->length, wrapped->data);
     sc_string_free(wrapped);
 }

@@ -20,6 +20,7 @@ static void csv_line_to_json(const char *line) {
     sc_sb_append_cstr(&sb, "\"}");
 
     SC_String *json = sc_sb_finish(&sb);
+    if (!json) return;   /* one check covers all the appends */
     printf("%.*s\n", (int)json->length, json->data);
     sc_string_free(json);
 }

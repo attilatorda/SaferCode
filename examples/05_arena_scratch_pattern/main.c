@@ -22,6 +22,11 @@ void process_data(void) {
     char *part1 = sc_arena_strdup(&scratch, "The quick brown ");
     char *part2 = sc_arena_strdup(&scratch, "fox jumps over ");
     char *part3 = sc_arena_strdup(&scratch, "the lazy dog");
+    if (!part1 || !part2 || !part3) {
+        fprintf(stderr, "Out of memory\n");
+        sc_arena_destroy(&scratch);
+        return;
+    }
 
     printf("Temporary allocation: %s%s%s\n", part1, part2, part3);
     printf("Scratch arena used: %zu bytes\n", sc_arena_used(&scratch));

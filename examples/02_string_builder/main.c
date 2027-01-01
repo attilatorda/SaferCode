@@ -23,6 +23,7 @@ int main(void) {
 
     /* Finish and get the resulting string */
     SC_String *result = sc_sb_finish(&sb);
+    if (!result) return 1;   /* any failed append above is reported here */
     printf("Result: \"%.*s\" (length=%u)\n",
            (int)result->length, result->data, result->length);
 
@@ -30,7 +31,7 @@ int main(void) {
     sc_sb_init(&sb, 128);
     sc_sb_append_printf(&sb, "Number: %d, Value: %d\n", 42, 100);
     SC_String *result2 = sc_sb_finish(&sb);
-    printf("Formatted: %.*s", (int)result2->length, result2->data);
+    if (result2) printf("Formatted: %.*s", (int)result2->length, result2->data);
 
     /* Cleanup */
     sc_string_free(result);

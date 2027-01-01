@@ -15,12 +15,24 @@ void process_items_traditional(void) {
     printf("\n=== Traditional Approach (malloc/free) ===\n");
 
     int *items = malloc(ITEM_COUNT * sizeof(int));
-    char **labels = malloc(ITEM_COUNT * sizeof(char*));
+    char **labels = calloc(ITEM_COUNT, sizeof(char*));
 
-    for (int i = 0; i < ITEM_COUNT; i++) {
+    /* Every exit from here on has to free everything allocated so far. */
+    int ok = items != NULL && labels != NULL;
+    for (int i = 0; ok && i < ITEM_COUNT; i++) {
         items[i] = i * 2;
         labels[i] = malloc(32);
-        snprintf(labels[i], 32, "Item %d", i);
+        if (labels[i]) snprintf(labels[i], 32, "Item %d", i);
+        else ok = 0;
+    }
+    if (!ok) {
+        printf("Out of memory\n");
+        if (labels) {
+            for (int i = 0; i < ITEM_COUNT; i++) free(labels[i]);
+        }
+        free(labels);
+        free(items);
+        return;
     }
 
     printf("Allocated %d items with labels\n", ITEM_COUNT);
@@ -41,15 +53,23 @@ void process_items_arena(void) {
     printf("\n=== Arena Approach (single reset) ===\n");
 
     sc_arena_t arena;
-    sc_arena_init(&arena, 4096);
+    if (sc_arena_init(&arena, 4096) != 0) return;
 
-    int *items = sc_arena_alloc(&arena, ITEM_COUNT * sizeof(int));
-    char **labels = sc_arena_alloc(&arena, ITEM_COUNT * sizeof(char*));
+    int *items = SC_ARENA_NEW_ARRAY(&arena, int, ITEM_COUNT);
+    char **labels = SC_ARENA_NEW_ARRAY(&arena, char*, ITEM_COUNT);
 
-    for (int i = 0; i < ITEM_COUNT; i++) {
+    /* If anything fails, one call frees whatever there is. */
+    int ok = items != NULL && labels != NULL;
+    for (int i = 0; ok && i < ITEM_COUNT; i++) {
         items[i] = i * 2;
         labels[i] = sc_arena_alloc(&arena, 32);
-        snprintf(labels[i], 32, "Item %d", i);
+        if (labels[i]) snprintf(labels[i], 32, "Item %d", i);
+        else ok = 0;
+    }
+    if (!ok) {
+        printf("Out of memory\n");
+        sc_arena_destroy(&arena);
+        return;
     }
 
     printf("Allocated %d items from arena\n", ITEM_COUNT);

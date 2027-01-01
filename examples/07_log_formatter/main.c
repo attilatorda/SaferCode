@@ -13,6 +13,7 @@ static void print_log_line(const char *level, const char *component, const char 
     sc_sb_append_cstr(&sb, msg);
 
     SC_String *line = sc_sb_finish(&sb);
+    if (!line) return;   /* one check covers all the appends */
     printf("%.*s\n", (int)line->length, line->data);
     sc_string_free(line);
 }
