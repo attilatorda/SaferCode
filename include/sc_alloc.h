@@ -132,12 +132,6 @@ static inline sc_allocator_t *sc_heap_allocator(void) { return &_sc_heap; }
 /* ======================================================================
  * The current scope, one per thread
  * ====================================================================== */
-#if SC_COMPILER_MSVC
-#  define _SC_THREAD_LOCAL __declspec(thread)
-#else
-#  define _SC_THREAD_LOCAL __thread
-#endif
-
 typedef struct {
     sc_allocator_t *current;   /* NULL means the heap */
     sc_allocator_t *outer;     /* what was current before this scope */
@@ -181,17 +175,6 @@ static inline void sc_ctx_leave(sc_ctx_scope_t *scope) {
     scope->state = 2;
     _sc_ctx      = scope->saved;
 }
-
-#if SC_COMPILER_MSVC
-#  define _SC_ON_EXIT(func)
-#else
-#  define _SC_ON_EXIT(func) __attribute__((cleanup(func)))
-#endif
-#define _SC_JOIN2(a, b) a##b
-#define _SC_JOIN(a, b)  _SC_JOIN2(a, b)
-
-/* The innermost loop makes `break` in the body end up at sc_ctx_leave(). */
-#define _SC_BODY_ONCE(run) for (int run = 1; run; run = 0)
 
 /* SC_WITH_ALLOCATOR(sc_allocator_t *) { ... } */
 #define SC_WITH_ALLOCATOR(allocator) \

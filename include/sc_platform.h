@@ -5,7 +5,7 @@
  * sc_platform.h
  * Small portability layer shared by the other SaferCode headers.
  *
- * @sc_version 1.1.0
+ * @sc_version 1.2.0
  *
  * You normally do not include this yourself. It provides:
  *   - SC_SHARED            one copy of a global per program, from a header
@@ -100,6 +100,26 @@
 #else
 #  define SC_SHARED __attribute__((weak))
 #endif
+
+#if SC_COMPILER_MSVC
+#  define _SC_THREAD_LOCAL __declspec(thread)
+#else
+#  define _SC_THREAD_LOCAL __thread
+#endif
+
+/* ======================================================================
+ * Building blocks for SC_WITH_...() { } scopes
+ * ====================================================================== */
+#if SC_COMPILER_MSVC
+#  define _SC_ON_EXIT(func)
+#else
+#  define _SC_ON_EXIT(func) __attribute__((cleanup(func)))
+#endif
+#define _SC_JOIN2(a, b) a##b
+#define _SC_JOIN(a, b)  _SC_JOIN2(a, b)
+
+/* The innermost loop makes `break` in the body end up at the scope's end. */
+#define _SC_BODY_ONCE(run) for (int run = 1; run; run = 0)
 
 /* ======================================================================
  * Underlying allocator. Override all four together, before the first
@@ -225,7 +245,7 @@ static inline void _sc_atomic_store_size(volatile size_t *p, size_t v) {
 #endif
 
 #define SC_PLATFORM_VERSION_MAJOR 1
-#define SC_PLATFORM_VERSION_MINOR 1
+#define SC_PLATFORM_VERSION_MINOR 2
 #define SC_PLATFORM_VERSION_PATCH 0
 
 #endif /* SC_PLATFORM_H */

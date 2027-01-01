@@ -5,9 +5,9 @@
  * sc_sync.h
  * Mutex, condition variable and thread start/join over Win32 and pthreads.
  *
- * @sc_version 1.0.0
+ * @sc_version 1.2.0
  *
- * Internal building block for sc_sentinel.h, sc_log.h and sc_reftracker.h.
+ * Internal building block of the other headers. Use sc_thread.h in programs.
  * Mutexes and condition variables can be initialised statically, so they are
  * usable before main() runs any set-up code.
  *
@@ -17,6 +17,10 @@
  */
 
 #include "sc_platform.h"
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 
 #ifdef _WIN32
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -147,8 +151,31 @@ static inline void _sc_sleep_ms(unsigned ms) {
 #endif
 }
 
+/* Milliseconds since some moment in the past. Never goes back. */
+static inline uint64_t _sc_clock_ms(void) {
+#ifdef _WIN32
+    return (uint64_t)GetTickCount64();
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
+#endif
+}
+
+/* Identifies the calling thread as long as it runs. Never 0. */
+static inline size_t _sc_thread_self(void) {
+#ifdef _WIN32
+    return (size_t)GetCurrentThreadId();
+#else
+    pthread_t self = pthread_self();
+    size_t    id   = 0;
+    memcpy(&id, &self, sizeof self < sizeof id ? sizeof self : sizeof id);
+    return id;
+#endif
+}
+
 #define SC_SYNC_VERSION_MAJOR 1
-#define SC_SYNC_VERSION_MINOR 0
+#define SC_SYNC_VERSION_MINOR 2
 #define SC_SYNC_VERSION_PATCH 0
 
 #endif /* SC_SYNC_H */
