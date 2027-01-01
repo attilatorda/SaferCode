@@ -140,7 +140,9 @@ typedef struct _sc_log_item {
     size_t               length;
 } _sc_log_item_t;
 
-static inline char *_sc_log_text(_sc_log_item_t *item) { return (char*)(item + 1) + _SC_LOG_ROOM; }
+/* For an item at the beginning of a larger buffer, pass the address of the buffer
+ * and not of a member: with _FORTIFY_SOURCE, the text would be outside of it. */
+static inline char *_sc_log_text(void *item) { return (char*)item + sizeof(_sc_log_item_t) + _SC_LOG_ROOM; }
 
 typedef struct {
     _sc_mutex_t     lock;
@@ -379,8 +381,11 @@ static inline struct tm _sc_log_calendar(int64_t time_ms, int utc) {
 /* 2027-01-31T13:05:09.123Z */
 static inline void _sc_log_iso_time(int64_t time_ms, char *out, size_t size) {
     struct tm t = _sc_log_calendar(time_ms, 1);
-    (void)snprintf(out, size, "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ", t.tm_year + 1900, t.tm_mon + 1,
-                   t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec, (int)(time_ms % 1000));
+    /* The remainders change nothing. They tell GCC that the text has 24 characters. */
+    (void)snprintf(out, size, "%04u-%02u-%02uT%02u:%02u:%02u.%03uZ",
+                   (unsigned)(t.tm_year + 1900) % 10000u, (unsigned)(t.tm_mon + 1) % 100u,
+                   (unsigned)t.tm_mday % 100u, (unsigned)t.tm_hour % 100u, (unsigned)t.tm_min % 100u,
+                   (unsigned)t.tm_sec % 100u, (unsigned)(time_ms % 1000) % 1000u);
 }
 
 /* A finished line: either in the message's own buffer, in `small`, or in
@@ -687,7 +692,7 @@ static inline void _sc_log_write(_sc_log_item_t *item) {
  * ====================================================================== */
 static inline void _sc_log_write_dropped(size_t dropped) {
     union { _sc_log_item_t item; char bytes[sizeof(_sc_log_item_t) + _SC_LOG_ROOM + 64]; } u;
-    int n = snprintf(_sc_log_text(&u.item), 64, "%llu log messages were dropped",
+    int n = snprintf(_sc_log_text(u.bytes), 64, "%llu log messages were dropped",
                      (unsigned long long)dropped);
     u.item.time_ms = _sc_log_now();
     u.item.level   = SC_LOG_WARN;
@@ -895,7 +900,7 @@ static inline void sc_log_message(sc_log_level_t level, const char *format, ...)
     enum { SMALL = 1024 };
     union { _sc_log_item_t item; char bytes[sizeof(_sc_log_item_t) + _SC_LOG_ROOM + SMALL + 2]; } u;
     const size_t around = sizeof(_sc_log_item_t) + _SC_LOG_ROOM + 2;   /* line break, terminator */
-    _sc_log_item_t *item = &u.item;
+    _sc_log_item_t *item = (_sc_log_item_t*)(void*)u.bytes;    /* see _sc_log_text() */
     va_list args, again;
 
     _sc_mutex_lock(&_sc_logger.lock);
