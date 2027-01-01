@@ -252,8 +252,22 @@ TEST(sentinel_disabled_is_plain_malloc) {
 }
 
 #endif
-
+TEST(sentinel_reports_leaks_at_exit) {
+    char text[2048];
+    ASSERT_INT(0, sc_test_run_child("leak", text, sizeof text));
+#ifdef SC_DEBUG_SENTINEL
+    const char *first = strstr(text, "LEAK of 100 bytes, allocated at "), *second = strstr(text, "LEAK of 23 bytes, allocated at ");
+    ASSERT(first && second && first < second);
+    ASSERT_CONTAINS(first, "test_children.c:");
+    ASSERT_CONTAINS(text, "2 blocks with 123 bytes were not freed");
+    ASSERT(!strstr(second + 10, "LEAK"));         /* registered twice, reported once */
+#else
+    ASSERT_STR("", text);
+#endif
+    PASS();
+}
 void sentinel_suite(void) {
+    RUN_TEST(sentinel_reports_leaks_at_exit);
     RUN_TEST(sentinel_realloc_behaves_like_realloc);
     RUN_TEST(sentinel_zero_allocation_is_zeroed);
 #ifdef SC_DEBUG_SENTINEL

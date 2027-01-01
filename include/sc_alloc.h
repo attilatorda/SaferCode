@@ -5,7 +5,7 @@
  * sc_alloc.h
  * ALLOC: one allocation macro that uses whatever memory the caller chose.
  *
- * @sc_version 1.0.0
+ * @sc_version 1.1.0
  *
  * Write a function once, with ALLOC instead of malloc:
  *
@@ -99,10 +99,19 @@ typedef struct {
 
 struct sc_allocator { const sc_allocator_ops_t *ops; };
 
+/* What ALLOC puts in front of every block; see below. */
+#define _SC_BLOCK_HEADER 16
+
 static inline void *_sc_heap_alloc(sc_allocator_t *self, size_t size, int zero,
                                    const char *file, int line) {
     (void)self;
+#ifdef SC_DEBUG_SENTINEL
+    void *block = _sc_sentinel_alloc_hidden(size, _SC_BLOCK_HEADER, file, line);
+    if (block && zero) memset(block, 0, size);
+    return block;
+#else
     return zero ? _SC_ALLOC_ZERO_AT(size, file, line) : _SC_ALLOC_AT(size, file, line);
+#endif
 }
 static inline void *_sc_heap_resize(sc_allocator_t *self, void *block, size_t old_size,
                                     size_t new_size, const char *file, int line) {
@@ -207,7 +216,7 @@ typedef union {
     unsigned char pad[16];
 } _sc_block_t;
 
-_SC_STATIC_ASSERT(sizeof(_sc_block_t) == 16, "block header must keep 16-byte alignment");
+_SC_STATIC_ASSERT(sizeof(_sc_block_t) == _SC_BLOCK_HEADER, "block header must keep 16-byte alignment");
 
 #define _SC_BLOCK_MAX_SIZE ((UINT64_C(1) << 48) - 1)
 
@@ -336,7 +345,7 @@ static inline size_t sc_alloc_size(void *ptr) {
 }
 
 #define SC_ALLOC_VERSION_MAJOR 1
-#define SC_ALLOC_VERSION_MINOR 0
+#define SC_ALLOC_VERSION_MINOR 1
 #define SC_ALLOC_VERSION_PATCH 0
 
 #endif /* SC_ALLOC_H */

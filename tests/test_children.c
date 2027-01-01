@@ -45,6 +45,12 @@ static void child_context_double_free(void) {
     FREE(p);
     puts("survived");
 }
+static void child_leak(void) {
+    sc_sentinel_report_leaks_at_exit();
+    sc_sentinel_report_leaks_at_exit();
+    char *p = (char*)ALLOC(100), *q = (char*)SC_ALLOC(23);
+    if (p && q) { p[0] = 1; q[0] = 2; }
+}
 static void child_double_free(void) {
     char *p = (char*)SC_ALLOC(8);
     SC_FREE(p);
@@ -61,6 +67,7 @@ int run_child_function(const char *name) {
         { "safe_new_overflow", child_safe_new_overflow },
         { "overflow", child_overflow },
         { "double_free", child_double_free },
+        { "leak", child_leak },
         { "failed_check", child_failed_check },
         { "take_lock", child_take_lock },
         { "context_double_free", child_context_double_free },
