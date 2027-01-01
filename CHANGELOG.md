@@ -4,6 +4,25 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] - 2027-01-01
+
+String views: search, split, trim and parse text without copying it, as with
+`std::string_view` in C++.
+
+### Added
+- `sc_view.h`: views of C strings, `SC_String`s and any part of them.
+  - comparing, `sc_view_find`, `sc_view_rfind`, `sc_view_slice`, `sc_view_trim`
+  - `sc_view_split` and `sc_view_line`, which are made for loops
+  - `sc_view_to_i64`, `sc_view_to_u64` and `sc_view_to_f64`, which reject
+    anything that is not exactly one number in range
+  - `sc_view_replace`, `sc_view_upper`, `sc_view_lower`, `sc_string_from_view`
+    and `sc_cstr_from_view`, which return new strings in the active scope
+- `sc_sb_append_view`.
+
+### Fixed
+- The headers compile on Linux in strict mode (`-std=c11`).
+- `SC_VERSION` and `SC_MAKE_VERSION` can be used in `#if`.
+
 ## [0.12.0] - 2027-01-01
 
 Files that survive a crash, and text that grows inside an arena. Much of this was

@@ -50,6 +50,7 @@ See [`examples/10_context_alloc`](examples/10_context_alloc).
 - **RAII-style cleanup helpers** (`sc_raii.h`) with safe allocation macros
 - **Arena allocator** (`sc_arena.h`) for fast linear allocation patterns
 - **Length-prefixed strings** (`sc_string.h`)
+- **String views** (`sc_view.h`): search, split, trim and parse text without copying it
 - **Mutable string builder** (`sc_string_builder.h`)
 - **Cross-platform logging** (`sc_log.h`) with console, file, TCP, HTTP (REST-style), and fallback targets
 - **Reference tracker** (`sc_reftracker.h`) to null tracked pointers on object teardown
