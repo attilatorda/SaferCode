@@ -4,8 +4,10 @@
  * Every case runs in a process of its own, because many of them end it. The
  * result is what was observed, including the bugs that SaferCode misses.
  *
- *   sc_compare sc_compare_release   print the table; the second program is the
- *                                   same one, built without the sentinel
+ *   sc_compare sc_compare_pages sc_compare_release
+ *                                   print the table; the other programs are the
+ *                                   same one, built with guard pages and built
+ *                                   without the sentinel
  *   sc_compare --run safer NAME     run one case
  */
 #undef SC_DEBUG_SENTINEL
@@ -44,8 +46,9 @@ static void handled(const char *what)   { printf("handled: %s\n", what); }
 /* ---- writing outside a block ------------------------------------------ */
 static void over_c(void)  { char *p = malloc(24); if (!p) return; hide(p)[24] = 1; free(p); unnoticed("heap damaged"); }
 static void over_s(void)  { char *p = ALLOC(24);  if (!p) return; hide(p)[24] = 1; FREE(p); unnoticed("heap damaged"); }
-static void under_c(void) { char *p = malloc(24); if (!p) return; hide(p)[-1] = 1; free(p); unnoticed("heap damaged"); }
-static void under_s(void) { char *p = ALLOC(24);  if (!p) return; hide(p)[-1] = 1; FREE(p); unnoticed("heap damaged"); }
+/* "^=", because the byte could already be 1. */
+static void under_c(void) { char *p = malloc(24); if (!p) return; hide(p)[-1] ^= 1; free(p); unnoticed("heap damaged"); }
+static void under_s(void) { char *p = ALLOC(24);  if (!p) return; hide(p)[-1] ^= 1; FREE(p); unnoticed("heap damaged"); }
 static void far_c(void) {
     char *p = malloc(24), *big = malloc(4096);
     if (p && big) { hide(p)[200] = 1; unnoticed("wrote 176 bytes past the end"); }
@@ -56,8 +59,8 @@ static void far_s(void) {
     if (p && big) { hide(p)[200] = 1; unnoticed("wrote 176 bytes past the end"); }
     fflush(stdout); _Exit(0);
 }
-static void read_over_c(void) { char *p = calloc(24, 1);  if (p) { volatile char c = hide(p)[24]; (void)c; } free(p); unnoticed("read foreign data"); }
-static void read_over_s(void) { char *p = CALLOC(24, 1);  if (p) { volatile char c = hide(p)[24]; (void)c; } FREE(p); unnoticed("read foreign data"); }
+static void read_over_c(void) { char *p = calloc(32, 1);  if (p) { volatile char c = hide(p)[32]; (void)c; } free(p); unnoticed("read foreign data"); }
+static void read_over_s(void) { char *p = CALLOC(32, 1);  if (p) { volatile char c = hide(p)[32]; (void)c; } FREE(p); unnoticed("read foreign data"); }
 
 /* ---- freeing wrongly -------------------------------------------------- */
 static void twice_c(void) { char *p = malloc(24); char *q = hide(p); free(p); free(q); unnoticed("freed twice"); }
@@ -189,25 +192,25 @@ static const char *const outcome_names[] = { "**not noticed**", "handled", "stop
 typedef struct {
     const char *name, *title;
     void      (*plain)(void), (*safer)(void);
-    outcome_t   debug, release;                      /* what SaferCode should do */
+    outcome_t   debug, pages, release;               /* what SaferCode should do */
 } case_t;
 
 static const case_t cases[] = {
-    { "over",   "Write 1 byte past the end",                over_c,      over_s,      STOPPED,   UNNOTICED },
-    { "under",  "Write 1 byte before the start",            under_c,     under_s,     STOPPED,   STOPPED },
-    { "twice",  "Free twice",                               twice_c,     twice_s,     STOPPED,   STOPPED },
-    { "null",   "Free twice, using `FREE_PTR`",             twice_c,     null_s,      HANDLED,   HANDLED },
-    { "inner",  "Free a pointer into a block",              inner_c,     inner_s,     STOPPED,   STOPPED },
-    { "mul",    "`count * size` overflows",                 mul_c,       mul_s,       HANDLED,   HANDLED },
-    { "length", "Believe a length in a packet",             length_c,    length_s,    HANDLED,   HANDLED },
-    { "append", "Append to a string that is too small",     append_c,    append_s,    HANDLED,   HANDLED },
-    { "number", "Parse `12abc` as a number",                number_c,    number_s,    HANDLED,   HANDLED },
-    { "grow",   "Keep a pointer while a container grows",   grow_c,      grow_s,      HANDLED,   HANDLED },
-    { "leak",   "Return early without freeing",             leak_c,      leak_s,      HANDLED,   HANDLED },
-    { "crash",  "Crash while saving a file",                crash_c,     crash_s,     HANDLED,   HANDLED },
-    { "far",    "Write far past the end",                   far_c,       far_s,       UNNOTICED, UNNOTICED },
-    { "readov", "Read 1 byte past the end",                 read_over_c, read_over_s, UNNOTICED, UNNOTICED },
-    { "after",  "Write to freed memory",                    after_c,     after_s,     UNNOTICED, UNNOTICED },
+    { "over",   "Write 1 byte past the end",                over_c,      over_s,      STOPPED,   STOPPED,   UNNOTICED },
+    { "under",  "Write 1 byte before the start",            under_c,     under_s,     STOPPED,   STOPPED,   STOPPED },
+    { "twice",  "Free twice",                               twice_c,     twice_s,     STOPPED,   CRASHED,   STOPPED },
+    { "null",   "Free twice, using `FREE_PTR`",             twice_c,     null_s,      HANDLED,   HANDLED,   HANDLED },
+    { "inner",  "Free a pointer into a block",              inner_c,     inner_s,     STOPPED,   STOPPED,   STOPPED },
+    { "mul",    "`count * size` overflows",                 mul_c,       mul_s,       HANDLED,   HANDLED,   HANDLED },
+    { "length", "Believe a length in a packet",             length_c,    length_s,    HANDLED,   HANDLED,   HANDLED },
+    { "append", "Append to a string that is too small",     append_c,    append_s,    HANDLED,   HANDLED,   HANDLED },
+    { "number", "Parse `12abc` as a number",                number_c,    number_s,    HANDLED,   HANDLED,   HANDLED },
+    { "grow",   "Keep a pointer while a container grows",   grow_c,      grow_s,      HANDLED,   HANDLED,   HANDLED },
+    { "leak",   "Return early without freeing",             leak_c,      leak_s,      HANDLED,   HANDLED,   HANDLED },
+    { "crash",  "Crash while saving a file",                crash_c,     crash_s,     HANDLED,   HANDLED,   HANDLED },
+    { "far",    "Write far past the end",                   far_c,       far_s,       UNNOTICED, CRASHED,   UNNOTICED },
+    { "readov", "Read 1 byte past the end",                 read_over_c, read_over_s, UNNOTICED, CRASHED,   UNNOTICED },
+    { "after",  "Write to freed memory",                    after_c,     after_s,     UNNOTICED, CRASHED,   UNNOTICED },
 };
 enum { CASES = sizeof cases / sizeof cases[0] };
 
@@ -268,26 +271,31 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    int unexpected = 0;
-    const char *release = argc > 1 ? argv[1] : NULL;
-    printf("| Bug | Plain C | SaferCode, debug build |%s\n|---|---|---|%s\n",
-           release ? " SaferCode, release build |" : "", release ? "---|" : "");
+    /* Column 0 is plain C, column 1 this program, 2 and 3 the other builds. */
+    static const char *const titles[] = { "Plain C", "SaferCode, debug", "debug with guard pages", "release" };
+    const char *programs[4] = { argv[0], argv[0], argc > 1 ? argv[1] : NULL, argc > 2 ? argv[2] : NULL };
+    int unexpected = 0, columns = argc > 3 ? 4 : argc + 1;
+    printf("| Mistake |");
+    for (int k = 0; k < columns; k++) printf(" %s |", titles[k]);
+    printf("\n|---|");
+    for (int k = 0; k < columns; k++) printf("---|");
+    printf("\n");
     for (int i = 0; i < CASES; i++) {
         const case_t *c = &cases[i];
-        char detail[3][320] = { "", "", "" };
-        outcome_t plain = observe(argv[0], "plain", c->name, detail[0], sizeof detail[0]);
-        outcome_t debug = observe(argv[0], "safer", c->name, detail[1], sizeof detail[1]), rel = c->release;
-        if (release) rel = observe(release, "safer", c->name, detail[2], sizeof detail[2]);
-        printf("| %s | %s%s%s | %s |", c->title, outcome_names[plain], plain == CRASHED ? "" : ": ",
-               plain == CRASHED ? "" : detail[0], outcome_names[debug]);
-        if (release) printf(" %s |", outcome_names[rel]);
-        printf("\n");
-        /* A mistake that is not caught may still crash, depending on the system. */
-        if ((debug != c->debug && !(c->debug == UNNOTICED && debug == CRASHED)) ||
-            (rel != c->release && !(c->release == UNNOTICED && rel == CRASHED))) {
+        const outcome_t expected[4] = { CRASHED, c->debug, c->pages, c->release };
+        printf("| %s |", c->title);
+        for (int k = 0; k < columns; k++) {
+            char detail[320] = "";
+            outcome_t seen = observe(programs[k], k == 0 ? "plain" : "safer", c->name, detail, sizeof detail);
+            if (k == 0 && seen != CRASHED)     printf(" %s: %s |", outcome_names[seen], detail);
+            else if (k == 2 && seen == CRASHED) printf(" crashed at the line |");
+            else                                printf(" %s |", outcome_names[seen]);
+            /* A mistake that is not caught may still crash, depending on the system. */
+            if (k == 0 || seen == expected[k] || (expected[k] == UNNOTICED && seen == CRASHED)) continue;
             unexpected++;
-            fprintf(stderr, "UNEXPECTED for %s: debug \"%s\", release \"%s\"\n", c->name, detail[1], detail[2]);
+            fprintf(stderr, "UNEXPECTED for %s, %s: \"%s\"\n", c->name, titles[k], detail);
         }
+        printf("\n");
     }
     return unexpected ? 1 : 0;
 }

@@ -16,9 +16,12 @@
 #include <string.h>
 #include <time.h>
 
+#include "sc_map.h"
 #include "sc_memfile.h"
+#include "sc_pool.h"
 #include "sc_reader.h"
 #include "sc_string_builder.h"
+#include "sc_vec.h"
 #include "sc_view.h"
 
 #ifdef _WIN32
@@ -85,6 +88,81 @@ static void list_heap(void) {
 static void list_arena(void) {
     SC_WITH_ARENA(&arena) { sink += sum(new_list()); }
     sc_arena_reset(&arena);
+}
+
+/* ---- containers -------------------------------------------------------- */
+static sc_pool_t pool;
+static void list_pool(void) {
+    node_t *first = NULL;
+    for (uint64_t i = 0; i < NODES; i++) {
+        node_t *n = sc_pool_alloc(&pool);
+        must(n != NULL);
+        n->next = first; n->value = i; first = n;
+    }
+    sink += sum(first);
+    while (first) { node_t *next = first->next; sc_pool_free(&pool, first); first = next; }
+}
+enum { NUMBERS = 10000 };
+static void push_c(void) {
+    uint32_t *list = NULL, total = 0;
+    size_t length = 0, capacity = 0;
+    for (uint32_t i = 0; i < NUMBERS; i++) {
+        if (length == capacity) {
+            uint32_t *bigger = realloc(list, (capacity = capacity ? capacity * 2 : 8) * sizeof *list);
+            must(bigger != NULL);
+            list = bigger;
+        }
+        list[length++] = i;
+    }
+    for (size_t i = 0; i < length; i++) total += list[i];
+    sink += total;
+    free(list);
+}
+static void push_s(void) {
+    uint32_t *list = NULL, total = 0;
+    for (uint32_t i = 0; i < NUMBERS; i++) must(SC_VEC_PUSH(list, i) == 0);
+    for (size_t i = 0; i < SC_VEC_LEN(list); i++) total += SC_VEC_AT(list, i);
+    sink += total;
+    SC_VEC_FREE(list);
+}
+/* A hash map as one would write it for the job: chains and FNV-1a. */
+enum { KEYS = 4096, BUCKETS = 4096 };
+static char keys[KEYS][16];
+typedef struct word { struct word *next; char *key; int count; } word_t;
+static uint32_t fnv1a(const char *s) {
+    uint32_t h = 2166136261u;
+    while (*s) h = (h ^ (unsigned char)*s++) * 16777619u;
+    return h;
+}
+static void map_c(void) {
+    static word_t *buckets[BUCKETS];
+    memset(buckets, 0, sizeof buckets);
+    for (int round = 0; round < 4; round++)
+        for (int i = 0; i < KEYS; i++) {
+            word_t **at = &buckets[fnv1a(keys[i]) % BUCKETS];
+            while (*at && strcmp((*at)->key, keys[i]) != 0) at = &(*at)->next;
+            if (!*at) {
+                size_t n = strlen(keys[i]) + 1;
+                *at = calloc(1, sizeof **at);
+                must(*at && ((*at)->key = malloc(n)) != NULL);
+                memcpy((*at)->key, keys[i], n);
+            }
+            (*at)->count++;
+        }
+    for (int b = 0; b < BUCKETS; b++)
+        for (word_t *w = buckets[b], *next; w; w = next) { next = w->next; sink += (uint64_t)w->count; free(w->key); free(w); }
+}
+SC_STRMAP_DEFINE(counts, int);
+static void map_s(void) {
+    counts_t m = { 0 };
+    for (int round = 0; round < 4; round++)
+        for (int i = 0; i < KEYS; i++) {
+            int *count = counts_add(&m, sc_view(keys[i]));
+            must(count != NULL);
+            (*count)++;
+        }
+    for (uint32_t i = 0; i < m.count; i++) sink += (uint64_t)m.entries[i].value;
+    counts_free(&m);
 }
 
 /* ---- a short-lived buffer --------------------------------------------- */
@@ -257,6 +335,9 @@ typedef struct { const char *title; void (*plain)(void), (*safer)(void); } task_
 static const task_t tasks[] = {
     { "1,000 nodes: `malloc`/`free` vs. `NEW` in an arena",               list_c,      list_arena },
     { "1,000 nodes: `malloc`/`free` vs. `NEW`/`FREE` on the heap",        list_c,      list_heap },
+    { "1,000 nodes: `malloc`/`free` vs. a pool",                          list_c,      list_pool },
+    { "Push 10,000 numbers: `realloc` vs. `SC_VEC_PUSH`",                 push_c,      push_s },
+    { "Count 4,096 words 4 times: simple hash map vs. `SC_STRMAP`",       map_c,       map_s },
     { "200-byte buffer: `malloc`/`free` vs. `SC_WITH_STACK`",             temp_malloc, temp_scope },
     { "200-byte buffer: local array vs. `SC_WITH_STACK`",                 temp_array,  temp_scope },
     { "Join 3 strings, 100 times: `malloc` vs. `SC_WITH_STACK`",          paths_c,     paths_s },
@@ -318,6 +399,8 @@ static const char *show_ratio(char *out, size_t size, double plain, double safer
 static void prepare(void) {
     sc_string_builder_t sb;
     must(sc_arena_init(&arena, 65536) == 0);
+    must(SC_POOL_INIT(&pool, node_t, NODES) == 0);
+    for (unsigned i = 0; i < KEYS; i++) (void)snprintf(keys[i], sizeof keys[i], "word%u", i * 2654435761u % 1000003u);
     for (int i = 0; i < 8; i++) word_length[i] = strlen(words[i]);
     sc_sb_init(&sb, 1 << 20);
     for (unsigned i = 0; sb.len < (1 << 20); i++)
@@ -376,6 +459,7 @@ int main(int argc, char **argv) {
     (void)remove(big_file);
     (void)remove(small_file);
     free(table_text); free(file_data);
+    sc_pool_destroy(&pool);
     sc_arena_destroy(&arena);
     return 0;
 }
