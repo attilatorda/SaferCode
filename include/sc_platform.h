@@ -5,7 +5,7 @@
  * sc_platform.h
  * Small portability layer shared by the other SaferCode headers.
  *
- * @sc_version 1.2.0
+ * @sc_version 1.3.0
  *
  * You normally do not include this yourself. It provides:
  *   - SC_SHARED            one copy of a global per program, from a header
@@ -86,6 +86,22 @@
 #else
 #  define _SC_GENERATED __attribute__((unused)) static inline
 #endif
+
+/* Something that a macro defines and the program may leave unused. */
+#if SC_COMPILER_MSVC
+#  define _SC_UNUSED
+#else
+#  define _SC_UNUSED __attribute__((unused))
+#endif
+
+/* _SC_ONE_OR_MORE(one, more, ...) is `one` if the rest is a single argument and
+ * `more` if there are 2 to 16. Standard C has no other way to leave out the comma
+ * in front of an empty __VA_ARGS__. MSVC needs the extra _SC_EXPAND. */
+#define _SC_EXPAND(x) x
+#define _SC_17TH(a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, chosen, ...) chosen
+#define _SC_ONE_OR_MORE(one, more, ...) \
+    _SC_EXPAND(_SC_17TH(__VA_ARGS__, more, more, more, more, more, more, more, more, \
+                        more, more, more, more, more, more, more, one, _))
 
 /* ======================================================================
  * SC_SHARED: a global defined in a header, one instance per program
@@ -245,7 +261,7 @@ static inline void _sc_atomic_store_size(volatile size_t *p, size_t v) {
 #endif
 
 #define SC_PLATFORM_VERSION_MAJOR 1
-#define SC_PLATFORM_VERSION_MINOR 2
+#define SC_PLATFORM_VERSION_MINOR 3
 #define SC_PLATFORM_VERSION_PATCH 0
 
 #endif /* SC_PLATFORM_H */
