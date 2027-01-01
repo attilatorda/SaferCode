@@ -5,7 +5,7 @@
  * sc_string.h
  * Length-prefixed string.
  *
- * @sc_version 0.10.0
+ * @sc_version 0.11.0
  *
  * Layout: struct { uint32_t length; char data[]; }
  *   - data is NOT null-terminated. Print it with "%.*s", (int)s->length, s->data.
@@ -13,15 +13,15 @@
  *   - one contiguous block, so it can be copied or stored as it is.
  *
  * Functions that create a string return NULL if memory runs out or the text
- * does not fit in 32 bits. Free the result with sc_string_free(), unless it
- * came from an arena.
+ * does not fit in 32 bits. They use ALLOC (see sc_alloc.h), so inside an arena
+ * or stack scope the string lives there. sc_string_free() is always correct.
  */
 
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
-#include "sc_raii.h"
+#include "sc_alloc.h"
 
 SC_HEADER_BEGIN
 
@@ -34,7 +34,7 @@ typedef struct {
 static inline SC_String *sc_string_new(const char *src, uint32_t len) {
     size_t total;
     if (sc_size_add(sizeof(SC_String), len, &total) != 0) return NULL;
-    SC_String *s = (SC_String*)SC_ALLOC(total);
+    SC_String *s = (SC_String*)SC_CTX_ALLOC(total);
     if (!s) return NULL;
     s->length = len;
     if (len > 0) {
@@ -55,9 +55,8 @@ static inline SC_String *sc_string_clone(const SC_String *src) {
     return src ? sc_string_new(src->data, src->length) : NULL;
 }
 
-/* For heap strings only; arena strings are freed with their arena. */
 static inline void sc_string_free(SC_String *s) {
-    SC_FREE(s);
+    SC_CTX_FREE(s);
 }
 
 /* Byte-wise order: negative, 0 or positive. NULL sorts before everything. */
@@ -87,7 +86,7 @@ static inline void sc_string_to_cstr(const SC_String *s, char *out, size_t out_s
 SC_HEADER_END
 
 #define SC_STRING_VERSION_MAJOR 0
-#define SC_STRING_VERSION_MINOR 10
+#define SC_STRING_VERSION_MINOR 11
 #define SC_STRING_VERSION_PATCH 0
 
 #endif /* SC_STRING_H */

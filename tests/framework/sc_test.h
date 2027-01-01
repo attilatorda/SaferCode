@@ -94,6 +94,8 @@ long sc_test_read_file(const char *path, char *out, size_t out_size);
 /* helper_tu.c: the same library used from another translation unit */
 void *helper_alloc(size_t size);
 void  helper_free(void *ptr);
+void *helper_ctx_alloc(size_t size);
+void  helper_ctx_free(void *ptr);
 void  helper_log(const char *text);
 void  helper_panic(const char *text);
 

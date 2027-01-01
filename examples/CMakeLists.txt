@@ -8,6 +8,7 @@ foreach(EXAMPLE
     07_log_formatter
     08_word_wrapper
     09_csv_to_json
+    10_context_alloc
 )
     sc_add_executable(example_${EXAMPLE} ${EXAMPLE}/main.c)
 endforeach()

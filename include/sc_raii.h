@@ -5,21 +5,17 @@
  * sc_raii.h
  * Allocation macros and scope-based cleanup.
  *
- * @sc_version 0.10.0
+ * @sc_version 0.11.0
  *
- * Allocation
- *   SC_ALLOC / SC_ALLOC_ZERO / SC_REALLOC / SC_FREE go through the sentinel
- *   (sc_sentinel.h) when SC_DEBUG_SENTINEL is defined and straight to malloc
- *   and free when it is not. Always pair SC_ALLOC with SC_FREE, never with
- *   free().
- *
- *   NEW, NEW_ARRAY and RESIZE_ARRAY add the type and return NULL on failure,
- *   including when count * sizeof(type) overflows. The SAFE_ versions panic
- *   with the file and line instead.
+ * Typed allocation
+ *   NEW, NEW_ARRAY and RESIZE_ARRAY are ALLOC (see sc_alloc.h) plus the type:
+ *   they use the arena or stack scope that is active, or else the heap. They
+ *   return NULL on failure, also when count * sizeof(type) overflows. The SAFE_
+ *   versions panic with the file and line instead. Free with FREE or FREE_PTR.
  *
  * Cleanup at the end of a scope (GCC and Clang)
  *   void example(void) {
- *       AUTO_FREE_PTR char *buf = SC_ALLOC(256);   // SC_FREE at scope exit
+ *       AUTO_FREE_PTR char *buf = ALLOC(256);      // FREE at scope exit
  *       AUTO_FILE FILE *f = fopen("x.txt", "r");   // fclose at scope exit
  *   }
  *   Always initialise AUTO_ variables, even if only to NULL.
@@ -35,7 +31,7 @@
 
 #include "sc_platform.h"
 #include "sc_panic.h"
-#include "sc_sentinel.h"
+#include "sc_alloc.h"
 
 SC_HEADER_BEGIN
 
@@ -45,42 +41,28 @@ SC_HEADER_BEGIN
 #  define SC_RAII_SUPPORTED 0
 #endif
 
-/* ======================================================================
- * Core allocation
- * ====================================================================== */
-#define _SC_ALLOC_AT(sz, file, line)        sc_sentinel_alloc_at((sz), (file), (line))
-#define _SC_ALLOC_ZERO_AT(sz, file, line)   sc_sentinel_alloc_zero_at((sz), (file), (line))
-#define _SC_REALLOC_AT(p, sz, file, line)   sc_sentinel_realloc_at((p), (sz), (file), (line))
-
-#define SC_ALLOC(sz)          _SC_ALLOC_AT((sz), __FILE__, __LINE__)
-#define SC_ALLOC_ZERO(sz)     _SC_ALLOC_ZERO_AT((sz), __FILE__, __LINE__)
-#define SC_REALLOC(ptr, sz)   _SC_REALLOC_AT((ptr), (sz), __FILE__, __LINE__)
-#define SC_FREE(ptr)          sc_sentinel_free_at((ptr), __FILE__, __LINE__)
-
-/* NULL if count * size does not fit in size_t. */
-static inline void *_sc_alloc_array(size_t count, size_t size, int zero,
-                                    const char *file, int line) {
+static inline void *_sc_new_array(size_t count, size_t size, int zero, const char *file, int line) {
     size_t total;
     if (sc_size_mul(count, size, &total) != 0) return NULL;
-    return zero ? _SC_ALLOC_ZERO_AT(total, file, line) : _SC_ALLOC_AT(total, file, line);
+    return _sc_alloc_from_at(_sc_ctx.current, total, zero, file, line);
 }
 
 static inline void *_sc_resize_array(void *ptr, size_t count, size_t size,
                                      const char *file, int line) {
     size_t total;
     if (sc_size_mul(count, size, &total) != 0) return NULL;
-    return _SC_REALLOC_AT(ptr, total, file, line);
+    return _sc_realloc_at(_sc_ctx.current, ptr, total, file, line);
 }
 
 /* ======================================================================
  * Typed allocation: NULL on failure
  * ====================================================================== */
-#define NEW(type)      ((type*)SC_ALLOC(sizeof(type)))
-#define NEW_ZERO(type) ((type*)SC_ALLOC_ZERO(sizeof(type)))
+#define NEW(type)      NEW_ARRAY(type, 1)
+#define NEW_ZERO(type) NEW_ZERO_ARRAY(type, 1)
 #define NEW_ARRAY(type, count) \
-    ((type*)_sc_alloc_array((count), sizeof(type), 0, __FILE__, __LINE__))
+    ((type*)_sc_new_array((count), sizeof(type), 0, __FILE__, __LINE__))
 #define NEW_ZERO_ARRAY(type, count) \
-    ((type*)_sc_alloc_array((count), sizeof(type), 1, __FILE__, __LINE__))
+    ((type*)_sc_new_array((count), sizeof(type), 1, __FILE__, __LINE__))
 
 /* Returns the resized array. On failure it returns NULL and the old array is
  * still valid, so keep the old pointer until you have checked the result. */
@@ -89,14 +71,14 @@ static inline void *_sc_resize_array(void *ptr, size_t count, size_t size,
 
 /* Free and set the variable to NULL. */
 #define FREE_PTR(p) \
-    do { SC_FREE(p); (p) = NULL; } while (0)
+    do { SC_CTX_FREE(p); (p) = NULL; } while (0)
 
 /* ======================================================================
  * Typed allocation: panic on failure
  * ====================================================================== */
 static inline void *_sc_checked_array(size_t count, size_t size, int zero,
                                       const char *file, int line) {
-    void *p = _sc_alloc_array(count, size, zero, file, line);
+    void *p = _sc_new_array(count, size, zero, file, line);
     if (!p) sc_panicf("allocation failed at %s:%d (%zu x %zu bytes)", file, line, count, size);
     return p;
 }
@@ -163,10 +145,15 @@ static inline void *_sc_take_pointer(void *variable) {
     return value;
 }
 
-static inline void _sc_auto_free_ptr(void *p) { SC_FREE(_sc_take_pointer(p)); }
+/* For ALLOC, NEW and everything else that is released with FREE. */
+static inline void _sc_auto_free_ptr(void *p) { SC_CTX_FREE(_sc_take_pointer(p)); }
 #define AUTO_FREE_PTR AUTO_CLEANUP(_sc_auto_free_ptr)
 #define AUTO_PTR      AUTO_FREE_PTR
 #define AUTO_CHARBUF  AUTO_FREE_PTR
+
+/* For memory from SC_ALLOC. */
+static inline void _sc_auto_sc_free(void *p) { SC_FREE(_sc_take_pointer(p)); }
+#define SC_AUTO_FREE AUTO_CLEANUP(_sc_auto_sc_free)
 
 static inline void _sc_close_FILE(void *p) {
     FILE *f = (FILE*)_sc_take_pointer(p);
@@ -202,7 +189,7 @@ static inline void _sc_close_DIR(DIR **dp) {
 SC_HEADER_END
 
 #define SC_RAII_VERSION_MAJOR 0
-#define SC_RAII_VERSION_MINOR 10
+#define SC_RAII_VERSION_MINOR 11
 #define SC_RAII_VERSION_PATCH 0
 
 #endif /* SC_RAII_H */

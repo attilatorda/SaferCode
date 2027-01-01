@@ -32,7 +32,7 @@ void demonstrate_sentinel(void) {
        Instead, the sentinel system would detect the overflow.
     */
 
-    SC_FREE(buffer);
+    FREE(buffer);
     printf("\nBuffer freed safely\n");
 }
 

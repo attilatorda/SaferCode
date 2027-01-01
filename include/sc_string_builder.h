@@ -5,7 +5,7 @@
  * sc_string_builder.h
  * Growable text buffer that produces an SC_String.
  *
- * @sc_version 0.10.0
+ * @sc_version 0.11.0
  *
  *   sc_string_builder_t sb;
  *   sc_sb_init(&sb, 0);
@@ -18,8 +18,9 @@
  * sc_sb_finish() returns NULL, so checking the final result is enough. You
  * never get a string with a piece missing.
  *
- * With sc_sb_init_arena() the text lives in an arena. Do not call
- * sc_string_free() on that result.
+ * The text is allocated in the scope that is active during sc_sb_init() (see
+ * sc_alloc.h), or in the arena given to sc_sb_init_arena(). sc_string_free() is
+ * correct for the result in every case.
  */
 
 #include <stdarg.h>
@@ -38,7 +39,7 @@ typedef struct {
     char       *buf;      /* the data[] of that string, or NULL if there is none */
     size_t      len;
     size_t      cap;
-    sc_arena_t *arena;    /* NULL for heap mode */
+    sc_allocator_t *allocator;   /* NULL means the heap */
     int         failed;
 } sc_string_builder_t;
 
@@ -56,16 +57,9 @@ static inline int _sc_sb_resize(sc_string_builder_t *sb, size_t new_cap) {
     size_t total;
     if (sc_size_add(new_cap, sizeof(SC_String), &total) != 0) goto fail;
 
-    SC_String *bigger;
-    if (sb->arena) {
-        bigger = (SC_String*)sc_arena_alloc(sb->arena, total);
-        if (!bigger) goto fail;
-        if (sb->len > 0) memcpy(bigger->data, sb->buf, sb->len);
-        /* the old copy stays in the arena until it is reset */
-    } else {
-        bigger = (SC_String*)SC_REALLOC(_sc_sb_string(sb), total);
-        if (!bigger) goto fail;
-    }
+    SC_String *bigger = (SC_String*)_sc_realloc_at(sb->allocator, _sc_sb_string(sb), total,
+                                                   __FILE__, __LINE__);
+    if (!bigger) goto fail;
     sb->buf = bigger->data;
     sb->cap = new_cap;
     return 0;
@@ -91,10 +85,11 @@ static inline int _sc_sb_reserve(sc_string_builder_t *sb, size_t extra) {
  * Lifecycle
  * ====================================================================== */
 
-/* Use the heap. An initial_cap of 0 selects 64 bytes. */
+/* Use the current scope. An initial_cap of 0 selects 64 bytes. */
 static inline void sc_sb_init(sc_string_builder_t *sb, size_t initial_cap) {
     if (!sb) return;
     memset(sb, 0, sizeof *sb);
+    sb->allocator = sc_ctx_current();
     (void)_sc_sb_resize(sb, initial_cap ? initial_cap : 64);
 }
 
@@ -103,9 +98,10 @@ static inline void sc_sb_init_arena(sc_string_builder_t *sb, sc_arena_t *arena,
                                     size_t initial_cap) {
     if (!sb) return;
     memset(sb, 0, sizeof *sb);
-    sb->arena  = arena;
     sb->failed = arena == NULL;
-    if (arena) (void)_sc_sb_resize(sb, initial_cap ? initial_cap : 64);
+    if (!arena) return;
+    sb->allocator = &arena->allocator;
+    (void)_sc_sb_resize(sb, initial_cap ? initial_cap : 64);
 }
 
 /* 1 while every operation so far has succeeded. */
@@ -123,7 +119,7 @@ static inline void sc_sb_reset(sc_string_builder_t *sb) {
 /* Release the buffer. The builder can be used again afterwards. */
 static inline void sc_sb_free(sc_string_builder_t *sb) {
     if (!sb) return;
-    if (!sb->arena) SC_FREE(_sc_sb_string(sb));
+    SC_CTX_FREE(_sc_sb_string(sb));
     sb->buf    = NULL;
     sb->len    = 0;
     sb->cap    = 0;
@@ -216,7 +212,7 @@ static inline SC_String *sc_string_join(const SC_String **strings, size_t count,
 SC_HEADER_END
 
 #define SC_STRING_BUILDER_VERSION_MAJOR 0
-#define SC_STRING_BUILDER_VERSION_MINOR 10
+#define SC_STRING_BUILDER_VERSION_MINOR 11
 #define SC_STRING_BUILDER_VERSION_PATCH 0
 
 #endif /* SC_STRING_BUILDER_H */

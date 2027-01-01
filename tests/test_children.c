@@ -24,6 +24,12 @@ static void child_overflow(void) {
     SC_FREE(p);
     puts("survived");
 }
+static void child_context_double_free(void) {
+    char *p = (char*)ALLOC(8);
+    FREE(p);
+    FREE(p);
+    puts("survived");
+}
 static void child_double_free(void) {
     char *p = (char*)SC_ALLOC(8);
     SC_FREE(p);
@@ -40,6 +46,7 @@ int run_child_function(const char *name) {
         { "safe_new_overflow", child_safe_new_overflow },
         { "overflow", child_overflow },
         { "double_free", child_double_free },
+        { "context_double_free", child_context_double_free },
     };
     for (size_t i = 0; i < sizeof children / sizeof children[0]; i++) {
         if (strcmp(children[i].name, name) == 0) { children[i].fn(); return 0; }

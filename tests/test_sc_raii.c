@@ -32,7 +32,7 @@ TEST(raii_array_size_overflow_returns_null) {
     p->a = 5;
     ASSERT(RESIZE_ARRAY(pair_t, p, n) == NULL);
     ASSERT_INT(5, p->a);   /* still valid */
-    SC_FREE(p);
+    FREE(p);
     PASS();
 }
 TEST(raii_safe_versions_panic) {
@@ -56,7 +56,7 @@ TEST(raii_safe_versions_succeed_quietly) {
     int *c = SAFE_NEW_ARRAY(int, 3), *d = SAFE_NEW_ZERO_ARRAY(int, 3);
     c = SAFE_RESIZE_ARRAY(int, c, 30);
     ASSERT(a && b && c && d && d[2] == 0);
-    SC_FREE(a); SC_FREE(b); SC_FREE(d);
+    FREE(a); FREE(b); FREE(d);
     ASSERT(SAFE_RESIZE_ARRAY(int, c, 0) == NULL);   /* frees c */
     ASSERT_INT(0, sc_test_panics());
     PASS();
@@ -95,9 +95,10 @@ TEST(raii_scope_always_runs_the_cleanup) {
 static int destroyed[2], destroy_count;
 static void destroy_int(int *p) { destroyed[destroy_count++] = *p; }
 static int early_return(int early) {
-    AUTO_FREE_PTR char *buf = (char*)SC_ALLOC(16);
+    AUTO_FREE_PTR char *buf = (char*)ALLOC(16);
+    SC_AUTO_FREE char *raw = (char*)SC_ALLOC(16);
     AUTO_CHARBUF char *text = NEW_ARRAY(char, 16);
-    if (early) return buf != NULL;
+    if (early) return buf != NULL && raw != NULL;
     return text != NULL;
 }
 TEST(raii_auto_cleanup_on_every_path) {

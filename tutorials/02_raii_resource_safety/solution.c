@@ -10,15 +10,15 @@
 
 /* Every exit needs its own cleanup, and forgetting one is a leak. */
 static int manual_cleanup(int fail_early) {
-    char *buffer = (char*)SC_ALLOC(64);
+    char *buffer = (char*)ALLOC(64);
     if (!buffer) return -1;
     if (fail_early) {
-        SC_FREE(buffer);        /* easy to forget */
+        FREE(buffer);        /* easy to forget */
         return -1;
     }
     strcpy(buffer, "manual cleanup");
     printf("%s\n", buffer);
-    SC_FREE(buffer);
+    FREE(buffer);
     return 0;
 }
 
@@ -27,13 +27,13 @@ static int scoped_cleanup(int fail_early) {
     int   result = -1;
     char *buffer = NULL;
     SC_SCOPE {
-        buffer = (char*)SC_ALLOC(64);
+        buffer = (char*)ALLOC(64);
         if (!buffer || fail_early) SC_LEAVE;
         strcpy(buffer, "SC_SCOPE cleanup");
         printf("%s\n", buffer);
         result = 0;
     } SC_FINALLY {
-        SC_FREE(buffer);
+        FREE(buffer);
     }
     return result;
 }
@@ -41,7 +41,7 @@ static int scoped_cleanup(int fail_early) {
 #if SC_RAII_SUPPORTED
 /* No cleanup code at all: it happens when the variable goes out of scope. */
 static int automatic_cleanup(int fail_early) {
-    AUTO_FREE_PTR char *buffer = (char*)SC_ALLOC(64);
+    AUTO_FREE_PTR char *buffer = (char*)ALLOC(64);
     if (!buffer || fail_early) return -1;
 
     AUTO_ARENA sc_arena_t arena;
