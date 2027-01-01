@@ -30,6 +30,8 @@ sc_add_executable(sc_test_no_grow test_no_grow.c)
 add_test(NAME no_grow COMMAND sc_test_no_grow)
 sc_add_executable(sc_test_sentinel_options test_sentinel_options.c)
 add_test(NAME sentinel_options COMMAND sc_test_sentinel_options)
+sc_add_executable(sc_test_memviz test_memviz.c)
+add_test(NAME memviz COMMAND sc_test_memviz)
 
 # Every public header must compile when it is the first and only include, and
 # when it is included twice.

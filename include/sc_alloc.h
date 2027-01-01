@@ -5,7 +5,7 @@
  * sc_alloc.h
  * ALLOC: one allocation macro that uses whatever memory the caller chose.
  *
- * @sc_version 1.1.0
+ * @sc_version 1.2.0
  *
  * Write a function once, with ALLOC instead of malloc:
  *
@@ -63,6 +63,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "sc_memviz.h"
 #include "sc_panic.h"
 #include "sc_sentinel.h"
 
@@ -74,10 +75,32 @@
 #define _SC_REALLOC_AT(p, sz, file, line)   sc_sentinel_realloc_at((p), (sz), (file), (line))
 #define _SC_FREE_AT(p, file, line)          sc_sentinel_free_at((p), (file), (line))
 
-#define SC_ALLOC(sz)          _SC_ALLOC_AT((sz), __FILE__, __LINE__)
-#define SC_ALLOC_ZERO(sz)     _SC_ALLOC_ZERO_AT((sz), __FILE__, __LINE__)
-#define SC_REALLOC(ptr, sz)   _SC_REALLOC_AT((ptr), (sz), __FILE__, __LINE__)
-#define SC_FREE(ptr)          _SC_FREE_AT((ptr), __FILE__, __LINE__)
+#ifdef SC_MEMVIZ
+static inline void *_sc_traced_alloc(size_t size, int zero, const char *file, int line) {
+    void *p = zero ? _SC_ALLOC_ZERO_AT(size, file, line) : _SC_ALLOC_AT(size, file, line);
+    _SC_RECORD_ALLOC(NULL, p, size, file, line);
+    return p;
+}
+static inline void _sc_traced_free(void *ptr, const char *file, int line) {
+    _SC_RECORD_FREE(NULL, ptr, 0, file, line);
+    _SC_FREE_AT(ptr, file, line);
+}
+static inline void *_sc_traced_realloc(void *ptr, size_t size, const char *file, int line) {
+    _SC_RECORD_FREE(NULL, ptr, 0, file, line);
+    void *p = _SC_REALLOC_AT(ptr, size, file, line);
+    _SC_RECORD_ALLOC(NULL, p, size, file, line);
+    return p;
+}
+#  define SC_ALLOC(sz)        _sc_traced_alloc((sz), 0, __FILE__, __LINE__)
+#  define SC_ALLOC_ZERO(sz)   _sc_traced_alloc((sz), 1, __FILE__, __LINE__)
+#  define SC_REALLOC(ptr, sz) _sc_traced_realloc((ptr), (sz), __FILE__, __LINE__)
+#  define SC_FREE(ptr)        _sc_traced_free((ptr), __FILE__, __LINE__)
+#else
+#  define SC_ALLOC(sz)        _SC_ALLOC_AT((sz), __FILE__, __LINE__)
+#  define SC_ALLOC_ZERO(sz)   _SC_ALLOC_ZERO_AT((sz), __FILE__, __LINE__)
+#  define SC_REALLOC(ptr, sz) _SC_REALLOC_AT((ptr), (sz), __FILE__, __LINE__)
+#  define SC_FREE(ptr)        _SC_FREE_AT((ptr), __FILE__, __LINE__)
+#endif
 
 /* ======================================================================
  * Allocators
@@ -238,6 +261,9 @@ static inline _sc_block_t *_sc_block_open(void *ptr, size_t *size, const char *w
  * Allocation
  * ====================================================================== */
 
+/* How the recorder knows an allocator. */
+#define _SC_RECORD_OWNER(owner) ((owner) == &_sc_heap ? NULL : (const void*)(owner))
+
 /* Allocate from a specific allocator, whatever the current scope is. NULL
  * selects the heap. Free with FREE. */
 static inline void *_sc_alloc_from_at(sc_allocator_t *owner, size_t size, int zero,
@@ -252,7 +278,9 @@ static inline void *_sc_alloc_from_at(sc_allocator_t *owner, size_t size, int ze
     } else {
         b = (_sc_block_t*)owner->ops->alloc(owner, total, zero, file, line);
     }
-    return b ? _sc_block_seal(b, owner, size) : NULL;
+    if (!b) return NULL;
+    _SC_RECORD_ALLOC(_SC_RECORD_OWNER(owner), b + 1, size, file, line);
+    return _sc_block_seal(b, owner, size);
 }
 
 static inline void *_sc_calloc_from_at(sc_allocator_t *owner, size_t count, size_t size,
@@ -269,6 +297,7 @@ static inline void _sc_free_at(void *ptr, const char *file, int line) {
     if (!b) return;
     sc_allocator_t *owner = b->f.owner;
     b->f.size_and_check = 0;              /* a second FREE will not pass the check */
+    _SC_RECORD_FREE(_SC_RECORD_OWNER(owner), ptr, size, file, line);
     owner->ops->release(owner, b, size + sizeof *b, file, line);
 }
 
@@ -286,9 +315,15 @@ static inline void *_sc_realloc_at(sc_allocator_t *fresh, void *ptr, size_t size
     _sc_block_t *b = _sc_block_open(ptr, &old_size, "REALLOC", file, line);
     if (!b) return NULL;
     sc_allocator_t *owner = b->f.owner;
+    _SC_RECORD_FREE(_SC_RECORD_OWNER(owner), ptr, old_size, file, line);
     _sc_block_t *moved = (_sc_block_t*)owner->ops->resize(owner, b, old_size + sizeof *b, total,
                                                           file, line);
-    return moved ? _sc_block_seal(moved, owner, size) : NULL;
+    if (!moved) {
+        _SC_RECORD_ALLOC(_SC_RECORD_OWNER(owner), ptr, old_size, file, line);   /* still there */
+        return NULL;
+    }
+    _SC_RECORD_ALLOC(_SC_RECORD_OWNER(owner), moved + 1, size, file, line);
+    return _sc_block_seal(moved, owner, size);
 }
 
 /* Uninitialised memory from the current scope. NULL if there is none left. */
@@ -328,7 +363,7 @@ static inline size_t sc_alloc_size(void *ptr) {
 }
 
 #define SC_ALLOC_VERSION_MAJOR 1
-#define SC_ALLOC_VERSION_MINOR 1
+#define SC_ALLOC_VERSION_MINOR 2
 #define SC_ALLOC_VERSION_PATCH 0
 
 #endif /* SC_ALLOC_H */

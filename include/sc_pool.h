@@ -5,7 +5,7 @@
  * sc_pool.h
  * Many objects of one size: fast to allocate and to free, in any order.
  *
- * @sc_version 1.1.0
+ * @sc_version 1.2.0
  *
  *   sc_pool_t pool;
  *   SC_POOL_INIT(&pool, particle_t, 1000);      // takes no memory yet
@@ -179,6 +179,7 @@ static inline int sc_pool_init_fixed(sc_pool_t *pool, void *buffer, size_t size,
 /* Give all memory back. Objects that were not freed are gone, too. */
 static inline void sc_pool_destroy(sc_pool_t *pool) {
     if (!pool) return;
+    _SC_RECORD_RESET(pool);
     for (_sc_pool_slab_t *slab = pool->fixed ? NULL : pool->slabs, *next; slab; slab = next) {
         next = slab->next;
         SC_CTX_FREE(slab);
@@ -193,8 +194,7 @@ static inline void sc_pool_destroy(sc_pool_t *pool) {
  * Objects
  * ====================================================================== */
 
-/* Uninitialised memory for one object, aligned for every type. */
-static inline void *sc_pool_alloc(sc_pool_t *pool) {
+static inline void *_sc_pool_take(sc_pool_t *pool) {
     void  *object = NULL;
     size_t number = 0;
     if (!pool) return NULL;
@@ -224,6 +224,13 @@ static inline void *sc_pool_alloc(sc_pool_t *pool) {
     return object;
 }
 
+/* Uninitialised memory for one object, aligned for every type. */
+static inline void *sc_pool_alloc(sc_pool_t *pool) {
+    void *object = _sc_pool_take(pool);
+    _SC_RECORD_ALLOC(pool, object, pool->object_size, "sc_pool_alloc()", 0);
+    return object;
+}
+
 /* The same, filled with zeros. */
 static inline void *sc_pool_calloc(sc_pool_t *pool) {
     void *object = sc_pool_alloc(pool);
@@ -231,8 +238,7 @@ static inline void *sc_pool_calloc(sc_pool_t *pool) {
     return object;
 }
 
-/* NULL is ignored. */
-static inline void _sc_pool_free_at(sc_pool_t *pool, void *object, const char *file, int line) {
+static inline void _sc_pool_put_at(sc_pool_t *pool, void *object, const char *file, int line) {
     size_t number = 0;
     int    ok = 0;
     if (!pool || !object) return;
@@ -250,6 +256,11 @@ static inline void _sc_pool_free_at(sc_pool_t *pool, void *object, const char *f
         sc_panicf("sc_pool_free of %p at %s:%d: %s", object, file ? file : "unknown", line,
                   slab ? "already freed" : "not an object of this pool");
 }
+/* NULL is ignored. */
+static inline void _sc_pool_free_at(sc_pool_t *pool, void *object, const char *file, int line) {
+    _SC_RECORD_FREE(pool, object, pool ? pool->object_size : 0, file, line);
+    _sc_pool_put_at(pool, object, file, line);
+}
 #define sc_pool_free(pool, object) _sc_pool_free_at((pool), (object), __FILE__, __LINE__)
 
 /* Objects that are allocated now, and objects there is room for. */
@@ -262,7 +273,7 @@ static inline size_t sc_pool_capacity(const sc_pool_t *pool) { return pool ? poo
 static inline void *_sc_pool_op_alloc(sc_allocator_t *self, size_t size, int zero, const char *file, int line) {
     sc_pool_t *pool = (sc_pool_t*)(void*)self;
     if (size <= pool->object_size) {
-        void *object = sc_pool_alloc(pool);
+        void *object = _sc_pool_take(pool);
         if (object && zero) memset(object, 0, size);
         return object;
     }
@@ -272,7 +283,7 @@ static inline void *_sc_pool_op_alloc(sc_allocator_t *self, size_t size, int zer
 /* The size tells on which side a block is. */
 static inline void _sc_pool_op_release(sc_allocator_t *self, void *block, size_t size, const char *file, int line) {
     sc_pool_t *pool = (sc_pool_t*)(void*)self;
-    if (size <= pool->object_size) { _sc_pool_free_at(pool, block, file, line); return; }
+    if (size <= pool->object_size) { _sc_pool_put_at(pool, block, file, line); return; }
     sc_allocator_t *memory = pool->memory ? pool->memory : &_sc_heap;
     memory->ops->release(memory, block, size, file, line);
 }
@@ -302,7 +313,7 @@ static inline void _sc_auto_pool(sc_pool_t *pool) { sc_pool_destroy(pool); }
 SC_HEADER_END
 
 #define SC_POOL_VERSION_MAJOR 1
-#define SC_POOL_VERSION_MINOR 1
+#define SC_POOL_VERSION_MINOR 2
 #define SC_POOL_VERSION_PATCH 0
 
 #endif /* SC_POOL_H */

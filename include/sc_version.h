@@ -41,8 +41,11 @@
 #  define _SC_STATIC_ASSERT(cond, msg) _Static_assert(cond, msg)
 #endif
 
+/* The names are put together here, not in SC_HEADER_VERSION: HEADER can also be
+ * a macro, as SC_MEMVIZ is when it is switched on. */
 #define SC_REQUIRE_VERSION(HEADER, maj, min, pat) \
-    _SC_STATIC_ASSERT(SC_HEADER_VERSION(HEADER) >= SC_MAKE_VERSION((maj), (min), (pat)), \
+    _SC_STATIC_ASSERT(SC_MAKE_VERSION(HEADER##_VERSION_MAJOR, HEADER##_VERSION_MINOR, \
+                                      HEADER##_VERSION_PATCH) >= SC_MAKE_VERSION((maj), (min), (pat)), \
                       #HEADER " version too old")
 
 #endif /* SC_VERSION_H */

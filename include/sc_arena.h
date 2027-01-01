@@ -5,7 +5,7 @@
  * sc_arena.h
  * Arena allocator: many cheap allocations, freed all at once.
  *
- * @sc_version 1.0.0
+ * @sc_version 1.2.0
  *
  *   sc_arena_t arena;
  *   if (sc_arena_init(&arena, 4096) != 0) return -1;
@@ -181,6 +181,7 @@ static inline void sc_arena_init_hybrid(sc_arena_t *arena, void *buffer, size_t 
 /* Free everything. Calling it twice is harmless. */
 static inline void sc_arena_destroy(sc_arena_t *arena) {
     if (!arena) return;
+    _SC_RECORD_RESET(arena);
     sc_arena_block_t *b = arena->first;
     while (b) {
         sc_arena_block_t *next = b->next;
@@ -193,6 +194,7 @@ static inline void sc_arena_destroy(sc_arena_t *arena) {
 /* Forget all allocations but keep the memory for reuse. */
 static inline void sc_arena_reset(sc_arena_t *arena) {
     if (!arena) return;
+    _SC_RECORD_RESET(arena);
     arena->used_before = 0;
     arena->offset      = 0;
     if (arena->own_buffer) {
@@ -208,9 +210,7 @@ static inline void sc_arena_reset(sc_arena_t *arena) {
  * Allocation
  * ====================================================================== */
 
-/* Uninitialised memory at the given power-of-two alignment. NULL if size is 0,
- * the alignment is invalid, or memory runs out. */
-static inline void *sc_arena_alloc_aligned(sc_arena_t *arena, size_t size, size_t align) {
+static inline void *_sc_arena_take(sc_arena_t *arena, size_t size, size_t align) {
     if (!arena || size == 0 || align == 0 || (align & (align - 1)) != 0) return NULL;
 
     void *p = _sc_arena_bump(arena, size, align);
@@ -243,6 +243,14 @@ static inline void *sc_arena_alloc_aligned(sc_arena_t *arena, size_t size, size_
     _sc_arena_use_block(arena, b);
     return _sc_arena_bump(arena, size, align);
 #endif
+}
+
+/* Uninitialised memory at the given power-of-two alignment. NULL if size is 0,
+ * the alignment is invalid, or memory runs out. */
+static inline void *sc_arena_alloc_aligned(sc_arena_t *arena, size_t size, size_t align) {
+    void *p = _sc_arena_take(arena, size, align);
+    _SC_RECORD_ALLOC(arena, p, size, "sc_arena_alloc()", 0);
+    return p;
 }
 
 /* Uninitialised memory at SC_ARENA_DEFAULT_ALIGNMENT. */
@@ -281,7 +289,7 @@ static inline void *_sc_arena_resize(sc_arena_t *arena, void *block, size_t old_
     } else if (new_size <= old_size) {
         return block;
     }
-    void *moved = sc_arena_alloc_aligned(arena, new_size, align);
+    void *moved = _sc_arena_take(arena, new_size, align);
     if (moved) memcpy(moved, block, old_size < new_size ? old_size : new_size);
     return moved;
 }
@@ -294,7 +302,10 @@ static inline void *sc_arena_realloc(sc_arena_t *arena, void *ptr, size_t old_si
                                      size_t new_size) {
     if (!arena || new_size == 0) return NULL;
     if (!ptr) return sc_arena_alloc(arena, new_size);
-    return _sc_arena_resize(arena, ptr, old_size, new_size, SC_ARENA_DEFAULT_ALIGNMENT);
+    void *p = _sc_arena_resize(arena, ptr, old_size, new_size, SC_ARENA_DEFAULT_ALIGNMENT);
+    if (p) _SC_RECORD_FREE(arena, ptr, old_size, NULL, 0);
+    _SC_RECORD_ALLOC(arena, p, new_size, "sc_arena_realloc()", 0);
+    return p;
 }
 
 #define SC_ARENA_NEW(arena, type) \
@@ -328,7 +339,7 @@ static inline void *_sc_arena_op_alloc(sc_allocator_t *self, size_t size, int ze
                                        const char *file, int line) {
     sc_arena_t *arena = (sc_arena_t*)(void*)self;
     (void)file; (void)line;
-    void *p = sc_arena_alloc_aligned(arena, size, 16);
+    void *p = _sc_arena_take(arena, size, 16);
     if (p && zero) memset(p, 0, size);
     return p;
 }
@@ -402,7 +413,7 @@ static inline size_t sc_arena_capacity(const sc_arena_t *arena) {
 SC_HEADER_END
 
 #define SC_ARENA_VERSION_MAJOR 1
-#define SC_ARENA_VERSION_MINOR 0
+#define SC_ARENA_VERSION_MINOR 2
 #define SC_ARENA_VERSION_PATCH 0
 
 #endif /* SC_ARENA_H */
