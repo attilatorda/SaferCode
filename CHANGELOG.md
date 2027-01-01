@@ -4,6 +4,32 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] - 2027-01-01
+
+Write a function once with `ALLOC`; its caller decides whether the memory comes
+from the heap, an arena or the stack.
+
+### Added
+- `sc_alloc.h` with `ALLOC`, `CALLOC`, `REALLOC`, `FREE` and `ALLOC_OUTER`, which
+  use the scope that is active on the current thread.
+- `SC_WITH_ARENA`, `SC_WITH_STACK`, `SC_WITH_HEAP` and `SC_WITH_ALLOCATOR` open a
+  scope. Scopes nest and apply to every function called from inside them.
+- `FREE` works for any block in any scope. Freeing a pointer that did not come
+  from `ALLOC` is a panic, also in release builds.
+- Custom allocators: put an `sc_allocator_t` at the start of your own struct.
+- `sc_arena_init_hybrid`: an arena that starts in your buffer and continues on
+  the heap.
+- `SC_AUTO_FREE`: scope cleanup for memory from `SC_ALLOC`.
+- Example 10, `examples/10_context_alloc`.
+
+### Changed behaviour
+- `NEW`, `NEW_ARRAY` and the related macros allocate with `ALLOC`. Release the
+  result with `FREE` or `FREE_PTR`, **not** with `SC_FREE`.
+- `AUTO_FREE_PTR` and `AUTO_CHARBUF` call `FREE`. Use `SC_AUTO_FREE` for memory
+  from `SC_ALLOC`.
+- Strings and string builders allocate in the active scope. `sc_string_free` is
+  now also correct for strings in an arena.
+
 ## [0.10.0] - 2027-01-01
 
 This release fixes memory-safety bugs in the core. Upgrading is recommended for

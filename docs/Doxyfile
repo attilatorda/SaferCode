@@ -1,5 +1,5 @@
 PROJECT_NAME     = "SaferCode"
-PROJECT_NUMBER   = 0.10.0
+PROJECT_NUMBER   = 0.11.0
 
 # Keep generated docs out of source-controlled docs/.
 OUTPUT_DIRECTORY = build/docs
