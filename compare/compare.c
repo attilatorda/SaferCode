@@ -171,6 +171,7 @@ static void keep(void) {                             /* what is in the file now?
 }
 static void crash_c(void) {
     if (sc_file_save(config, "old content", 11) != 0) return;
+    /* sc_check: ignore raw-fopen */
     FILE *f = fopen(config, "wb");                   /* empties the file */
     if (f) fputs("new", f);                          /* ... and here the program dies */
     keep();

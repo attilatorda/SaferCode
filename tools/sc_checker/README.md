@@ -1,15 +1,31 @@
 # sc_checker
 
-A static checker for code that uses SaferCode. **The checks themselves do not exist
-yet**; they are planned for version 2.0. Running it says so and ends with exit
-code 2.
+Finds mistakes in C code that uses SaferCode. It needs Python 3.9 or newer, and nothing
+else.
 
-```bash
-python sc_check.py [directory]
+```sh
+python tools/sc_checker/sc_check.py src include
+python tools/sc_checker/sc_check.py --list-rules
 ```
 
-- `sc_check.py` runs all checks and prints a report. Exit code 0 means no errors, 1
-  means errors, 2 means nothing was checked.
-- `check_tier1_regex.py`, `check_tier2_ast.py` and `check_tier3_callgraph.py` will
-  hold the checks.
-- `tests/` has the tests: `python -m pytest tests`, started in this folder.
+How to use it, and what the rules mean:
+[Checking your code](../../docs/wiki/Checker.md).
+
+## How it is built
+
+- `sc_check.py` is the program: arguments, files, reports, `--fix`.
+- `checks/source.py` reads C: tokens, functions, variables, structs.
+- `checks/tier1.py` has the rules that need tokens and preprocessor lines,
+  `tier2.py` the ones that look at functions, and `tier3.py` the ones that need the
+  whole project.
+
+## Adding a rule
+
+Write a function with `@rule(name, tier, severity, summary)` that yields
+`(file, offset, message)`. Then add samples to `tests/test_rules.py`: at least one that
+it finds, and one that it has to leave alone. A rule without both fails the tests.
+
+```sh
+python -m pip install pytest
+python -m pytest tools/sc_checker/tests
+```

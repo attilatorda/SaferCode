@@ -94,8 +94,14 @@ if(SAFERCODE_INSTALL AND NOT SAFERCODE_SANITIZE AND NOT SAFERCODE_COVERAGE)
     endforeach()
 endif()
 
-# The code in the documentation has to compile.
 find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_FOUND AND NOT Python3_VERSION VERSION_LESS 3.9)
+    add_test(NAME checker COMMAND Python3::Interpreter tools/sc_checker/sc_check.py --disable raw-alloc
+        include companion examples tutorials tests compare benchmarks
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+endif()
+
+# The code in the documentation has to compile.
 if(Python3_FOUND AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
     add_test(NAME docs.snippets COMMAND Python3::Interpreter
         "${PROJECT_SOURCE_DIR}/tools/check_snippets.py" --cc "${CMAKE_C_COMPILER}")

@@ -93,6 +93,17 @@ each frame:
 
 ![Memory in use and a map of all blocks over time](docs/images/memory-map.png)
 
+## Check your code
+
+[`sc_checker`](docs/wiki/Checker.md) finds what the compiler accepts and a test run may
+miss: memory that is used before a test for `NULL`, files that an early `return` leaves
+open, headers that include each other, structs whose layout changed since the last
+release. It needs only Python.
+
+```sh
+python tools/sc_checker/sc_check.py src include
+```
+
 ## Compared with plain C
 
 [`compare/`](compare) makes the same 15 mistakes in plain C and with SaferCode, and

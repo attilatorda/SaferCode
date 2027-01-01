@@ -12,6 +12,7 @@
 - [Finding memory errors](Finding-Memory-Errors)
 - [Files and binary data](Files)
 - [Logging](Logging)
+- [Checking your code](Checker)
 - [Compared with plain C](Compared-With-Plain-C)
 - [Coming from C++](Coming-From-CPP)
 - [Questions and limits](Questions-And-Limits)

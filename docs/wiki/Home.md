@@ -27,6 +27,7 @@ C on top of `malloc`, `calloc`, `realloc` and `free`, with no dependencies.
 | [Finding memory errors](Finding-Memory-Errors) | `sc_sentinel.h`, `sc_memviz.h`, `sc_panic.h`, `sc_reftracker.h` |
 | [Files and binary data](Files) | `sc_memfile.h`, `sc_file.h`, `sc_reader.h` |
 | [Logging](Logging) | `sc_log.h` |
+| [Checking your code](Checker) | the tool `sc_checker` |
 
 **Facts**
 

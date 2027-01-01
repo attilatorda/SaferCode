@@ -57,3 +57,28 @@ jobs:
         if: failure()
         shell: bash
         run: bash .github/annotate.sh build.log test.log
+
+  checker:
+    name: sc_checker (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0             # the tags, to compare with the last release
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test the checker
+        run: |
+          python -m pip install --quiet pytest
+          python -m pytest -q tools/sc_checker/tests
+      - name: Compare the headers with the last release
+        run: |
+          last=$(git describe --tags --abbrev=0 HEAD^)
+          python tools/sc_checker/sc_check.py --baseline "$last" --cc gcc \
+            --only version-tag,version-mismatch,version-bump,abi-break include companion

@@ -99,4 +99,5 @@ down the conversions that make sense in your program.
 
 C has no operators for structs, so this takes more typing than in C++. It pays off
 where a mix-up is expensive: in the interfaces between parts of a program. Inside a
-calculation you can use `.value`.
+calculation you can use `.value`; [`sc_checker`](Checker) reports `a.value + b.value`
+if the units differ.
