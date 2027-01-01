@@ -53,8 +53,6 @@ const char *sc_test_failure(const char *file, int line, const char *what);
 #define RUN_TEST(name) sc_test_run(#name, name)
 #define PASS()         return NULL
 
-#define _SC_TEST_STR2(x) #x
-#define _SC_TEST_STR(x)  _SC_TEST_STR2(x)
 #define ASSERT(cond) \
     do { if (!(cond)) return sc_test_failure(__FILE__, __LINE__, #cond); } while (0)
 #define ASSERT_INT(expected, actual) \

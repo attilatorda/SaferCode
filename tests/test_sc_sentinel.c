@@ -187,6 +187,7 @@ TEST(sentinel_allocation_failures_are_clean) {
     }
     sc_test_fail_alloc(-1);
     char *p = (char*)SC_ALLOC(4);
+    ASSERT(p != NULL);
     memcpy(p, "abc", 4);
     sc_test_fail_alloc(0);
     ASSERT(SC_REALLOC(p, 100) == NULL);

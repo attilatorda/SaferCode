@@ -108,7 +108,7 @@ TEST(pool_as_a_scope) {
     small[0] = (char*)REALLOC(small[0], 10);  ASSERT_INT(20, sc_pool_live(&pool));       /* stays */
     small[1] = (char*)REALLOC(small[1], 400); ASSERT(small[1]); ASSERT_INT(1, small[1][31]);
     ASSERT_INT(19, sc_pool_live(&pool));                                               /* moved out */
-    small[1] = (char*)REALLOC(small[1], 20);  ASSERT_INT(1, small[1][19]); ASSERT_INT(20, sc_pool_live(&pool));
+    small[1] = (char*)REALLOC(small[1], 20);  ASSERT(small[1]); ASSERT_INT(1, small[1][19]); ASSERT_INT(20, sc_pool_live(&pool));
     large    = (char*)REALLOC(large, 900);    ASSERT(large); ASSERT_INT(0, large[400]);
     for (int i = 0; i < 20; i++) FREE(small[i]);
     FREE(large);

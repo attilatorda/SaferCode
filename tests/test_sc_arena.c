@@ -156,6 +156,7 @@ TEST(arena_copies_of_data) {
     sc_arena_t a;
     ASSERT_INT(0, sc_arena_init(&a, 64));
     unsigned char *z = (unsigned char*)sc_arena_alloc(&a, 32);
+    ASSERT(z != NULL);
     memset(z, 0xFF, 32);
     sc_arena_reset(&a);
     z = (unsigned char*)sc_arena_calloc(&a, 32);

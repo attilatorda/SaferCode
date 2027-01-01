@@ -46,6 +46,7 @@ TEST(rc_weak_references) {
 TEST(rc_parent_and_child_are_freed) {
     destroyed = 0;
     image_t *parent = SC_RC_NEW(image_t, close_image), *child = SC_RC_NEW(image_t, close_image);
+    ASSERT(parent && child);
     parent->other = child;                     /* owns it */
     child->parent = sc_rc_weak(parent);
     sc_rc_release(parent);
