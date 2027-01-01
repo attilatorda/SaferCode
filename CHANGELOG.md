@@ -4,6 +4,57 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] - 2027-01-01
+
+This release fixes memory-safety bugs in the core. Upgrading is recommended for
+everyone. The items marked **Changed behaviour** may need attention.
+
+### Fixed
+- **Arena:** growing an arena moved its buffer, which left every earlier pointer
+  dangling. Arenas now add blocks, and nothing ever moves.
+- **Arena:** fixed arenas returned misaligned memory if the caller's buffer was
+  not aligned.
+- **Sentinel:** on Windows, allocating before `sc_sentinel_start()` crashed.
+- **Sentinel, log, panic:** state was duplicated in every `.c` file, so a block
+  allocated in one file and freed in another leaked. State is now shared by the
+  whole program.
+- **Sizes:** `count * size` overflow in `NEW_ARRAY` and related macros, arenas,
+  the string builder and memfile returned blocks that were too small. They now
+  fail cleanly.
+- **String builder:** appending after `sc_sb_finish()` freed an invalid pointer.
+- **Strings:** comparing strings with very different lengths could give the
+  wrong order.
+- **Memfile:** if opening a file failed, a retry could empty it. Unreadable files
+  were treated as empty and could be overwritten.
+- **Memfile:** write-back is atomic. A crash leaves the old or the new content.
+- **Log:** HTTP logging did not work on Windows, a network fallback never
+  connected, and HTTP error replies counted as success.
+- **Reference tracker:** clearing pointers relied on undefined behaviour that an
+  optimiser may remove.
+
+### Added
+- Double frees and frees of foreign pointers are detected in sentinel builds, and
+  reports name the file and line of the allocation.
+- `SC_SCOPE` / `SC_FINALLY` / `SC_LEAVE`: scope cleanup on every compiler.
+- `sc_arena_alloc_aligned`, `sc_arena_alloc_array`, `SC_ARENA_NEW`,
+  `SC_ARENA_NEW_ARRAY`, `sc_sb_ok`, `sc_string_equal`, `sc_panicf`,
+  `sc_memfile_discard`, `sc_size_add`, `sc_size_mul`, and sentinel statistics.
+- Logging is thread-safe, supports host names and IPv6, and has timeouts.
+- A test suite that checks every test for leaks and simulates failed allocations.
+
+### Changed behaviour
+- Sentinel errors panic by default. Use `sc_sentinel_set_mode(SC_SENTINEL_REPORT)`
+  for the old print-and-continue behaviour.
+- `AUTO_` macros are a compile error on MSVC. They used to do nothing and leak.
+- After a failed append, `sc_sb_finish()` returns `NULL` instead of partial text.
+- `sc_memfile_close()` keeps the file open if saving fails, so no data is lost.
+- The fields of `sc_arena_t` and `sc_string_builder_t` changed.
+
+### Deprecated
+- `log_init`, `LOG_INFO` and the other unprefixed logging names, which clash with
+  `<syslog.h>`. Use `sc_log_init`, `SC_LOG_INFO` and so on. The old names will be
+  removed in 2.0.
+
 ## [0.9.2] - 2027-01-01
 
 ### Added
