@@ -20,6 +20,7 @@ int main(void) {
 | Target | Parameter | |
 |---|---|---|
 | `SC_LOG_CONSOLE` | `NULL` | standard output |
+| `SC_LOG_STDERR` | `NULL` | standard error, for programs that print their results |
 | `SC_LOG_FILE` | `"path"` | appends |
 | `SC_LOG_NETWORK` | `"host:port"` | one TCP connection, one line per message |
 | `SC_LOG_HTTP` | `"host:port/path"` | one POST request per message |
@@ -71,5 +72,5 @@ the queue is written when the program ends normally, but lost if it crashes: cal
 - `sc_log_set_name("app")` sets the name of your program in system logs.
 - Network traffic is not encrypted. Do not log secrets, and use these targets only
   in a network you trust.
-- `log_init`, `LOG_INFO` and the other names without `sc_` are old. They will go
-  away in 2.0. Define `SC_LOG_NO_LEGACY_NAMES` to hide them now.
+- The names without `sc_`, such as `log_init` and `LOG_INFO`, are gone since 2.0. Put
+  `sc_` or `SC_` in front of them.

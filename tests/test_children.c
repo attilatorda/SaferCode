@@ -79,6 +79,12 @@ static void child_iface_missing(void) {
     puts(SC_CALL(t, speak));
     puts("survived");
 }
+static void child_log_stderr(void) {
+    if (!freopen("log_stdout.tmp", "w", stdout)) return;
+    puts("a result");
+    if (sc_log_init(SC_LOG_STDERR, SC_LOG_INFO, NULL) == 0) sc_log_message(SC_LOG_ERROR, "a problem");
+    sc_log_close();
+}
 static void child_log_async_exit(void) {
     if (sc_log_init(SC_LOG_FILE, SC_LOG_INFO, "log_exit.tmp") != 0) return;
     if (sc_log_start_async(100, SC_LOG_WAIT) != 0) return;
@@ -103,6 +109,7 @@ int run_child_function(const char *name) {
         { "leak", child_leak },
         { "iface_missing", child_iface_missing },
         { "log_async_exit", child_log_async_exit },
+        { "log_stderr", child_log_stderr },
         { "failed_check", child_failed_check },
         { "take_lock", child_take_lock },
         { "gets", child_gets }, { "writes", child_writes }, { "at", child_at }, { "getm", child_getm },

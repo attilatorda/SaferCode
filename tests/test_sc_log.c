@@ -4,6 +4,11 @@
 #include "sc_test_net.h"
 #include "sc_thread.h"
 
+/* These belong to <syslog.h>. */
+#if defined(LOG_DEBUG) || defined(LOG_INFO) || defined(LOG_ERR)
+#  error "sc_log.h must not define names that begin with LOG_"
+#endif
+
 static char text[8192];
 static char address[64];
 static const char *local(int port, const char *path) {
@@ -460,6 +465,16 @@ TEST(log_async_out_of_memory) {
     remove(path);
     PASS();
 }
+TEST(log_to_standard_error) {
+    remove("log_stdout.tmp");
+    ASSERT_INT(0, sc_test_run_child("log_stderr", text, sizeof text));
+    ASSERT_CONTAINS(text, "[ERROR] a problem");
+    ASSERT(strstr(text, "a result") == NULL);
+    ASSERT_INT(1, count_lines("log_stdout.tmp", "a result"));
+    ASSERT_INT(0, count_lines("log_stdout.tmp", "a problem"));
+    remove("log_stdout.tmp");
+    PASS();
+}
 TEST(log_async_is_written_at_exit) {
     remove("log_exit.tmp");
     ASSERT_INT(0, sc_test_run_child("log_async_exit", text, sizeof text));
@@ -467,22 +482,12 @@ TEST(log_async_is_written_at_exit) {
     remove("log_exit.tmp");
     PASS();
 }
-TEST(log_old_names_still_work) {
-    log_target_t target = LOG_CONSOLE;
-    log_level_t  level  = LOG_INFO;
-    ASSERT_INT(0, log_init(target, level, NULL));
-    ASSERT_INT(0, log_set_fallback(LOG_CONSOLE, NULL));
-    log_message(LOG_WARN, "old name");
-    ASSERT_INT(0, log_change(LOG_CONSOLE, LOG_ERROR, NULL));
-    log_clear_fallback();
-    log_close();
-    PASS();
-}
 void log_suite(void) {
     RUN_TEST(log_file_format_and_levels);
     RUN_TEST(log_long_messages_are_complete);
     RUN_TEST(log_state_is_shared_between_files);
     RUN_TEST(log_console_and_reuse_after_close);
+    RUN_TEST(log_to_standard_error);
     RUN_TEST(log_rejects_bad_parameters);
     RUN_TEST(log_failed_init_keeps_the_old_target);
     RUN_TEST(log_address_parsing);
@@ -502,5 +507,4 @@ void log_suite(void) {
     RUN_TEST(log_async_drops_and_tells);
     RUN_TEST(log_async_out_of_memory);
     RUN_TEST(log_async_is_written_at_exit);
-    RUN_TEST(log_old_names_still_work);
 }

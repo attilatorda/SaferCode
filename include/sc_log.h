@@ -5,7 +5,7 @@
  * sc_log.h
  * Logging to the console, a file, the network or the system log.
  *
- * @sc_version 1.2.0
+ * @sc_version 2.0.0
  *
  *   sc_log_init(SC_LOG_FILE, SC_LOG_INFO, "app.log");
  *   sc_log_set_fallback(SC_LOG_CONSOLE, NULL);
@@ -14,6 +14,7 @@
  *
  * Targets and their parameter
  *   SC_LOG_CONSOLE   NULL              standard output
+ *   SC_LOG_STDERR    NULL              standard error
  *   SC_LOG_FILE      "path"            appended to
  *   SC_LOG_NETWORK   "host:port"       one TCP connection, one line per message
  *   SC_LOG_HTTP      "host:port/path"  one POST per message; any 2xx is success
@@ -33,10 +34,6 @@
  * There is one logger per program. All functions are thread-safe. Without
  * sc_log_start_async(), a slow network target makes its callers wait (see
  * SC_LOG_TIMEOUT_MS).
- *
- * Old names: log_init, LOG_INFO and so on still work and will be removed in
- * 2.0. They are left out if LOG_DEBUG already exists (<syslog.h> defines it)
- * or if you define SC_LOG_NO_LEGACY_NAMES.
  */
 
 #include "sc_platform.h"   /* first: it selects the system's feature set */
@@ -96,7 +93,8 @@ typedef enum {
 } sc_log_level_t;
 
 typedef enum {
-    SC_LOG_FILE, SC_LOG_CONSOLE, SC_LOG_NETWORK, SC_LOG_HTTP, SC_LOG_SYSLOG
+    SC_LOG_FILE, SC_LOG_CONSOLE, SC_LOG_NETWORK, SC_LOG_HTTP, SC_LOG_SYSLOG,
+    SC_LOG_STDERR
 } sc_log_target_t;
 
 typedef enum {
@@ -542,13 +540,15 @@ static inline int _sc_log_sink_open(_sc_log_sink_t *k, sc_log_target_t target, c
     char host[256], port[6];
     memset(k, 0, sizeof *k);
     k->target = target;
-    if (target != SC_LOG_CONSOLE && !(target == SC_LOG_SYSLOG && !param)) {
+    int console = target == SC_LOG_CONSOLE || target == SC_LOG_STDERR;
+    if (!console && !(target == SC_LOG_SYSLOG && !param)) {
         size_t len = param ? strlen(param) : 0;
         if (len == 0 || len >= sizeof k->param) return -1;
         memcpy(k->param, param, len + 1);
     }
     switch (target) {
     case SC_LOG_CONSOLE:
+    case SC_LOG_STDERR:
         break;
     case SC_LOG_FILE:
         if (_sc_log_file_open(k) != 0) return -1;
@@ -657,6 +657,7 @@ static inline int _sc_log_sink_write(_sc_log_sink_t *k, _sc_log_item_t *item) {
     case SC_LOG_NETWORK: rc = _sc_log_send_socket(k, line.data, line.length); break;
     case SC_LOG_HTTP:    rc = _sc_log_send_http(k, line.data, line.length); break;
     case SC_LOG_CONSOLE: rc = _sc_log_stream_write(stdout, line.data, line.length); break;
+    case SC_LOG_STDERR:  rc = _sc_log_stream_write(stderr, line.data, line.length); break;
     case SC_LOG_FILE:
         if (k->file && _sc_logger.rotate_bytes > 0 && k->file_size > 0 &&
             k->file_size + line.length > _sc_logger.rotate_bytes) _sc_log_rotate(k);
@@ -939,32 +940,10 @@ static inline void sc_log_message(sc_log_level_t level, const char *format, ...)
     if (item != &u.item) SC_RAW_FREE(item);
 }
 
-/* ======================================================================
- * Old names, to be removed in 2.0
- * ====================================================================== */
-#if !defined(SC_LOG_NO_LEGACY_NAMES) && !defined(LOG_DEBUG)
-typedef sc_log_level_t  log_level_t;
-typedef sc_log_target_t log_target_t;
-#  define LOG_DEBUG   SC_LOG_DEBUG
-#  define LOG_INFO    SC_LOG_INFO
-#  define LOG_WARN    SC_LOG_WARN
-#  define LOG_ERROR   SC_LOG_ERROR
-#  define LOG_FILE    SC_LOG_FILE
-#  define LOG_CONSOLE SC_LOG_CONSOLE
-#  define LOG_NETWORK SC_LOG_NETWORK
-#  define LOG_HTTP    SC_LOG_HTTP
-#  define log_init           sc_log_init
-#  define log_message        sc_log_message
-#  define log_change         sc_log_change
-#  define log_set_fallback   sc_log_set_fallback
-#  define log_clear_fallback sc_log_clear_fallback
-#  define log_close          sc_log_close
-#endif
-
 SC_HEADER_END
 
-#define SC_LOG_VERSION_MAJOR 1
-#define SC_LOG_VERSION_MINOR 2
+#define SC_LOG_VERSION_MAJOR 2
+#define SC_LOG_VERSION_MINOR 0
 #define SC_LOG_VERSION_PATCH 0
 
 #endif /* SC_LOG_H */
