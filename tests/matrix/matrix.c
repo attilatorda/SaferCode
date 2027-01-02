@@ -723,7 +723,7 @@ static const char *const symbols[] = { "\xC2\xB7", "\xE2\x97\x8F", "\xE2\x97\x90
 static void print_rule(const char *note, feature_id_t a, feature_id_t b) {
     int names = 0;
     printf("| ");
-    for (int x = a; x < FEATURES; x++)
+    for (int x = (int)a; x < FEATURES; x++)
         for (int y = x; y < FEATURES; y++) {
             verdict_t v = rate((feature_id_t)x, (feature_id_t)y);
             if (!v.note || strcmp(v.note, note) != 0 || (x == (int)a && y < (int)b)) continue;
