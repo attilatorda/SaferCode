@@ -4,6 +4,61 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+New tests for how the features work together, and corrections of what they and a review of
+all headers found.
+
+### Added
+- **Tests:** a matrix of all 31 features. Each one runs inside of, beside and through every
+  other one, in every kind of memory, and while one allocation after the other fails. The
+  result is a new wiki page, [Feature matrix](docs/wiki/Feature-Matrix.md), which also
+  lists the rules to follow.
+- **Tests:** strings, containers, allocators, files, UTF-8 and money are compared with
+  simple models in thousands of random operations.
+- **Tests:** CI also builds and tests for 32-bit Windows.
+- **Wiki:** [Compared with modern C](docs/wiki/Compared-With-Modern-C.md) says for each
+  feature what C23 has, what is missing, and when C is enough. A program checks the claims.
+
+### Fixed
+- **If several threads or programs saved the same file at the same time**, `sc_file_save` and
+  everything that uses it could write a mixture of both, or a part of one. Now they take
+  turns. While a file is saved, its content can no longer be read with wider permissions
+  than the file has, and a read-only file can be saved again after a crash.
+- `SC_VEC_PUSH(v, SC_VEC_LEN(v))` stored the new length instead of the old one with GCC.
+  The order was not defined, also for `SC_VEC_LAST`.
+- `sc_view_to_f64` accepted `1e999` as infinity, although it promises to refuse numbers that
+  are out of range.
+- The data of posted messages was not aligned as memory from `malloc` is, which SSE vectors
+  need.
+- With `SC_LOG_HTTP`, every message waited for a server that does not answer. Now the
+  fallback is used for 5 seconds before the next attempt, as for the other targets.
+- A string builder with more than 4 GB of text gave a string that was cut. Now it reports an
+  error, as it should. It also does so after `sc_sb_append_printf` with `NULL` as the format.
+- **`sc_view_to_f64` refused `1.5`** after `setlocale` for a language that writes `1,5`, such
+  as German. A point now works in every locale.
+- `sc_sentinel_stop` could wait forever if another thread started the checker at the same
+  moment, and with Windows also if a panic handler called it from the checker itself.
+- A component whose destructor added more components to the same object could make
+  `sc_rc_release` use freed memory. Now `SC_ADD_COMPONENT` returns -1 there.
+- `sc_file_save` replaced a symbolic link if the file that it leads to did not exist yet. Now
+  it creates that file.
+- A hybrid arena with `NULL` as its buffer had no memory at all. It uses the heap now.
+- `sc_reftracker_dump` read the tracker without its lock.
+- The page of `sc_memviz_write_html` listed a line of a header once for each source file that
+  uses it, and its curve was broken if a heap or arena had only blocks of 0 bytes.
+- **sc_checker:** `abi-break` stopped with an error if a header includes another one from a
+  different folder.
+- `SC_VEC_INSERT(v, 0, v[2])` inserted the wrong element. A value from the same vector was
+  read after the others had moved.
+- `SC_VEC_FOREACH` did not compile without warnings, or not at all, if the elements are
+  pointers, as in `SC_VEC_FOREACH(char *, name, names)`.
+- Appending a part of a string builder's own text to it, with `sc_sb_append` or
+  `sc_sb_append_view`, read freed memory if the builder had to grow.
+- `sc_memfile_write` read freed memory if the data was a part of the same file in memory and
+  the file had to grow.
+- The comment of `sc_view_split` was wrong about an empty text. It gives one empty part.
+
 ## [2.0.0] - 2027-01-01
 
 A checker for your code, types for money and units, and the end of the old log names.

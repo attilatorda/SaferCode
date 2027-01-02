@@ -175,8 +175,10 @@ def temporary_folder():
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def _layouts(file: File, names: set[str], compiler: str, folders: list[Path]) -> dict[str, Layout]:
-    """Let the compiler tell the sizes and offsets of the structs that exist on this system."""
+def _layouts(file: File, names: set[str], compiler: str, folders: list[Path],
+             quoted: list[Path]) -> dict[str, Layout]:
+    """Let the compiler tell the sizes and offsets of the structs that exist on this system.
+    The folders in `quoted` are only for #include "...", so they cannot hide a system header."""
     include = f'#include "{file.path.resolve().as_posix()}"'
     with temporary_folder() as folder:
         source, program = folder / "layout.c", folder / "layout.exe"
@@ -187,7 +189,8 @@ def _layouts(file: File, names: set[str], compiler: str, folders: list[Path]) ->
                 raise RuntimeError(f"{compiler} cannot compile {file.path}: {result.stderr.strip()[:500]}")
             return result.stdout
 
-        command = [compiler, "-std=gnu11", "-w", *(f"-I{f}" for f in folders), str(source)]
+        command = [compiler, "-std=gnu11", "-w", *(a for f in quoted for a in ("-iquote", str(f))),
+                   *(f"-I{f}" for f in folders), str(source)]
         source.write_text(include + "\n", encoding="utf-8")
         structs = File(source, run(*command, "-E")).structs        # without members behind an #if that is false
         lines = ["#include <stddef.h>", "#include <stdio.h>", include, "int main(void) {"]
@@ -225,8 +228,9 @@ def _abi_break(project: Project):
         names = {s.name for s in old.structs if not re.search(r"(^|\s)_", s.name)} & {s.name for s in file.structs}
         if not names:
             continue
-        before, after = (_layouts(f, names, options.compiler, [f.path.parent, *options.include_dirs])
-                         for f in (old, file))
+        before, after = (_layouts(f, names, options.compiler, [f.path.parent, *options.include_dirs],
+                                  list(dict.fromkeys(h.path.parent for h in version)))
+                         for f, version in ((old, options.baseline), (file, project.headers)))
         for s in file.structs:
             changes = _differences(before[s.name], after[s.name]) if s.name in before and s.name in after else []
             if changes:

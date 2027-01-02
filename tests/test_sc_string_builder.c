@@ -21,6 +21,20 @@ TEST(builder_every_append) {
     sc_string_free(s);
     PASS();
 }
+/* This used to read the old buffer after it was freed. */
+TEST(builder_appends_its_own_text) {
+    sc_string_builder_t sb;
+    sc_sb_init(&sb, 4);
+    ASSERT_INT(0, sc_sb_append_cstr(&sb, "abcd"));
+    for (int i = 0; i < 6; i++) ASSERT_INT(0, sc_sb_append(&sb, sb.buf, sb.len));
+    ASSERT_INT(0, sc_sb_append_view(&sb, sc_view_slice(sc_view_n(sb.buf, sb.len), 1, 2)));
+    SC_String *s = sc_sb_finish(&sb);
+    ASSERT(s); ASSERT_INT(258, s->length);
+    for (uint32_t i = 0; i < 256; i++) ASSERT_INT("abcd"[i % 4], s->data[i]);
+    ASSERT_INT('b', s->data[256]); ASSERT_INT('c', s->data[257]);
+    sc_string_free(s);
+    PASS();
+}
 /* Appending after finish used to free an invalid pointer. */
 TEST(builder_can_be_reused_after_finish) {
     sc_string_builder_t sb;
@@ -84,9 +98,36 @@ TEST(builder_rejects_sizes_that_cannot_fit) {
     }
     PASS();
 }
+/* An allocator that gives out a small buffer and says that it is as large as you want. */
+static void *pretend_to_allocate(sc_allocator_t *self, size_t size, int zero, const char *file, int line) {
+    static _Alignas(16) char small[256];
+    (void)self; (void)size; (void)zero; (void)file; (void)line;
+    return small;
+}
+static void release_nothing(sc_allocator_t *self, void *block, size_t size, const char *file, int line) {
+    (void)self; (void)block; (void)size; (void)file; (void)line;
+}
+TEST(builder_stops_at_the_longest_string) {
+    static const sc_allocator_ops_t ops = { pretend_to_allocate, NULL, release_nothing };
+    sc_allocator_t      allocator = { &ops };
+    sc_string_builder_t sb;
+    size_t              longest = UINT32_MAX;
+    if (SIZE_MAX / 2 < longest) PASS();          /* 32-bit: there is not so much memory */
+    SC_WITH_ALLOCATOR(&allocator) sc_sb_init(&sb, longest + 10);
+    ASSERT(sc_sb_ok(&sb));
+    ASSERT(sb.cap == longest);                   /* the length of a string has 32 bits */
+    sb.len = longest - 1;
+    ASSERT_INT(-1, sc_sb_append_cstr(&sb, "ab"));
+    ASSERT(sc_sb_finish(&sb) == NULL);           /* an error, not a string that is cut */
+    PASS();
+}
 TEST(builder_null_arguments) {
     sc_string_builder_t sb;
+    const char *volatile no_format = NULL;
     sc_sb_init(&sb, 0);
+    ASSERT_INT(-1, sc_sb_append_printf(&sb, no_format, 1));
+    ASSERT(sc_sb_finish(&sb) == NULL);
+    ASSERT_INT(-1, sc_sb_append_printf(NULL, "x"));
     ASSERT_INT(-1, sc_sb_append_cstr(&sb, NULL));
     ASSERT(sc_sb_finish(&sb) == NULL);
     ASSERT_INT(-1, sc_sb_append_string(&sb, NULL));
@@ -165,11 +206,13 @@ TEST(builder_auto_cleanup) {
 #endif
 void string_builder_suite(void) {
     RUN_TEST(builder_every_append);
+    RUN_TEST(builder_appends_its_own_text);
     RUN_TEST(builder_can_be_reused_after_finish);
     RUN_TEST(builder_uses_the_requested_capacity);
     RUN_TEST(builder_grows_to_a_large_text);
     RUN_TEST(builder_errors_are_sticky);
     RUN_TEST(builder_rejects_sizes_that_cannot_fit);
+    RUN_TEST(builder_stops_at_the_longest_string);
     RUN_TEST(builder_null_arguments);
     RUN_TEST(builder_in_an_arena);
     RUN_TEST(builder_fixed_arena_fills_up);

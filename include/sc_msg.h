@@ -5,7 +5,7 @@
  * sc_msg.h
  * Messages: ask an object to do something without knowing whether it can.
  *
- * @sc_version 1.3.0
+ * @sc_version 1.3.1
  *
  *   typedef struct { int dx, dy; } move_t;
  *   SC_MSG_DEFINE(move, move_t);                 // with data
@@ -129,7 +129,7 @@ typedef struct {
     void                *object;       /* an owner of it, until it is delivered */
     const sc_msg_type_t *type;
     void                *large;        /* data that does not fit below */
-    union { unsigned char bytes[SC_MSG_INLINE_BYTES]; uint64_t align; void *pointer; double number; } small;
+    union { _Alignas(2 * sizeof(void*)) unsigned char bytes[SC_MSG_INLINE_BYTES]; } small;   /* like malloc() */
 } _sc_msg_posted_t;
 
 typedef struct { sc_queue_t queue; } sc_msg_queue_t;
@@ -210,6 +210,6 @@ SC_HEADER_END
 
 #define SC_MSG_VERSION_MAJOR 1
 #define SC_MSG_VERSION_MINOR 3
-#define SC_MSG_VERSION_PATCH 0
+#define SC_MSG_VERSION_PATCH 1
 
 #endif /* SC_MSG_H */

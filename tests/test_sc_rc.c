@@ -16,7 +16,7 @@ static void close_image(void *p) {
 TEST(rc_last_owner_frees) {
     destroyed = 0;
     image_t *a = SC_RC_NEW(image_t, close_image);
-    ASSERT(a && !a->pixels); ASSERT_INT(0, (uintptr_t)a % 16);
+    ASSERT(a && !a->pixels); ASSERT_INT(0, (uintptr_t)a % SC_TEST_ALIGNMENT);
     a->pixels = (char*)ALLOC(100);
     image_t *b = (image_t*)sc_rc_retain(a);
     ASSERT(b == a); ASSERT_INT(2, sc_rc_count(a));

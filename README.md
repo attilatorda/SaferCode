@@ -125,6 +125,9 @@ building and number parsing take about as long as by hand; bounds-checked readin
 takes twice as long as unchecked. The full tables are in
 [the wiki pages](docs/wiki/Compared-With-Plain-C.md).
 
+Is C23 not enough? [Compared with modern C](docs/wiki/Compared-With-Modern-C.md) goes
+through each feature, and also says when you do not need it.
+
 ## Install
 
 Copy the [`include/`](include) folder into your project, or use CMake:
@@ -163,6 +166,15 @@ ctest --test-dir build --output-on-failure
 
 CI runs the tests with GCC, Clang and MSVC on Linux, macOS and Windows, and with
 the address, undefined-behaviour and thread sanitizers. They cover 97% of the lines.
+
+- **Unit tests** for each header.
+- **A matrix** of all features: each one inside of, beside and through every other one,
+  while one allocation after the other fails. The result is a
+  [table in the wiki](docs/wiki/Feature-Matrix.md).
+- **Models:** thousands of random operations give the same result as a second, very simple
+  implementation. `SC_TEST_SEED=42 ctest --test-dir build -R models` tries others.
+- **The documentation:** all code in it is compiled, and the tables that compare features
+  are written by programs.
 
 `doxygen docs/Doxyfile` writes the API reference to `build/api/`.
 

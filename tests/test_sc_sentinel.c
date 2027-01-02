@@ -37,7 +37,7 @@ TEST(sentinel_needs_no_start_call) {
     size_t bytes  = sc_sentinel_live_bytes();
     void *p = SC_ALLOC(10);
     ASSERT(p != NULL);
-    ASSERT_INT(0, (uintptr_t)p % 16);
+    ASSERT_INT(0, (uintptr_t)p % SC_TEST_ALIGNMENT);
     ASSERT_INT(before + 1, sc_sentinel_live_blocks());
     ASSERT_INT(bytes + 10, sc_sentinel_live_bytes());
     SC_FREE(p);
@@ -167,6 +167,46 @@ TEST(sentinel_background_thread_finds_damage) {
     SC_FREE(q);
     PASS();
 }
+static volatile int32_t enough;
+static void start_again_and_again(void *unused) {
+    (void)unused;
+    while (!_sc_atomic_load_i32(&enough)) sc_sentinel_start();
+}
+/* A checker that was stopped could miss it if another one was started at once. Then
+ * sc_sentinel_stop() waited forever. */
+TEST(sentinel_start_while_it_stops) {
+    _sc_os_thread_t t;
+    enough = 0;
+    ASSERT_INT(0, _sc_thread_start(&t, start_again_and_again, NULL));
+    for (int i = 0; i < 300; i++) { sc_sentinel_start(); sc_sentinel_stop(); }
+    _sc_atomic_store_i32(&enough, 1);
+    _sc_thread_join(t);
+    sc_sentinel_stop();
+    ASSERT_INT(0, _sc_sentinel.running);
+    PASS();
+}
+static volatile int32_t stopped_itself;
+static void stop_handler(const char *msg) {
+    (void)msg;
+    sc_sentinel_stop();
+    _sc_atomic_store_i32(&stopped_itself, 1);
+}
+TEST(sentinel_panic_handler_stops_the_checker) {
+    sc_panic_handler_t before = sc_get_panic_handler();
+    sc_set_panic_handler(stop_handler);
+    stopped_itself = 0;
+    char *p = (char*)SC_ALLOC(8);
+    poke(p, 8);
+    sc_sentinel_start();
+    for (int i = 0; i < 300 && !_sc_atomic_load_i32(&stopped_itself); i++) _sc_sleep_ms(10);
+    int done = _sc_atomic_load_i32(&stopped_itself);
+    sc_set_panic_handler(before);
+    ASSERT_INT(1, done);                         /* it did not wait for itself */
+    SC_FREE(p);
+    sc_sentinel_start();                         /* still works afterwards */
+    sc_sentinel_stop();
+    PASS();
+}
 TEST(sentinel_many_live_blocks) {
     enum { N = 5000 };
     static void *p[N];
@@ -284,6 +324,8 @@ void sentinel_suite(void) {
     RUN_TEST(sentinel_double_free_is_reported);
     RUN_TEST(sentinel_report_mode_does_not_panic);
     RUN_TEST(sentinel_background_thread_finds_damage);
+    RUN_TEST(sentinel_start_while_it_stops);
+    RUN_TEST(sentinel_panic_handler_stops_the_checker);
     RUN_TEST(sentinel_many_live_blocks);
     RUN_TEST(sentinel_allocation_failures_are_clean);
     RUN_TEST(sentinel_threads_share_blocks);

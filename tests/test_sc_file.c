@@ -73,6 +73,85 @@ TEST(file_replace_waits_for_a_busy_target) {
     remove("file_busy.tmp");
     PASS();
 }
+/* All of them use the same temporary file. They used to write into it at once. */
+enum { SAVERS = 3, SAVES = 8, CONTENT = 200000 };
+typedef struct { char *data; int failed; } saver_t;
+static void save_often(void *arg) {
+    saver_t *s = (saver_t*)arg;
+    for (int i = 0; i < SAVES; i++) s->failed += sc_file_save("file_many.tmp", s->data, CONTENT) != SC_FILE_OK;
+}
+TEST(file_save_from_many_threads) {
+    _sc_os_thread_t t[SAVERS];
+    saver_t savers[SAVERS];
+    int started = 0, failed = 0;
+    for (int i = 0; i < SAVERS; i++) {
+        savers[i].failed = 0;
+        savers[i].data   = (char*)malloc(CONTENT);
+        ASSERT(savers[i].data);
+        memset(savers[i].data, 'a' + i, CONTENT);
+    }
+    for (int i = 0; i < SAVERS; i++) started += _sc_thread_start(&t[i], save_often, &savers[i]) == 0;
+    ASSERT_INT(SAVERS, started);
+    for (int i = 0; i < SAVERS; i++) { _sc_thread_join(t[i]); failed += savers[i].failed; }
+    ASSERT_INT(0, failed);
+
+    char *found = (char*)malloc(CONTENT + 1);
+    FILE *f = fopen("file_many.tmp", "rb");
+    ASSERT(found && f);
+    ASSERT_INT(CONTENT, fread(found, 1, CONTENT + 1, f));
+    fclose(f);
+    ASSERT(found[0] >= 'a' && found[0] < 'a' + SAVERS);
+    ASSERT(memcmp(found, savers[found[0] - 'a'].data, CONTENT) == 0);     /* all from one of them */
+    ASSERT(!sc_file_exists("file_many.tmp.sc-tmp") && !sc_file_exists("file_many.tmp.sc-lock"));
+    for (int i = 0; i < SAVERS; i++) free(savers[i].data);
+    free(found);
+    remove("file_many.tmp");
+    PASS();
+}
+#ifndef _WIN32
+/* If a program dies while it saves a read-only file, the next save has to work. */
+TEST(file_save_after_a_crash) {
+    const char *path = "file_crash.tmp", *temp = "file_crash.tmp.sc-tmp";
+    struct stat st;
+    remove(path); remove(temp);
+    ASSERT_INT(0, sc_test_write_file(path, "old"));
+    ASSERT_INT(0, sc_test_write_file(temp, "half of a longer te"));
+    ASSERT_INT(0, chmod(path, 0400)); ASSERT_INT(0, chmod(temp, 0400));
+    ASSERT_INT(SC_FILE_OK, sc_file_save(path, "new", 3));
+    ASSERT_STR("new", content(path));
+    ASSERT_INT(0, stat(path, &st)); ASSERT_INT(0400, st.st_mode & 0777);
+    ASSERT(!sc_file_exists(temp));
+    remove(path);
+    PASS();
+}
+static int is_link(const char *path) {
+    struct stat st;
+    return lstat(path, &st) == 0 && S_ISLNK(st.st_mode);
+}
+/* Also if the file that a link leads to does not exist yet. */
+TEST(file_save_keeps_symbolic_links) {
+    remove("file_end.tmp"); remove("file_link1.tmp"); remove("file_link2.tmp"); remove("file_loop.tmp");
+    remove("file_dir.tmp/end"); remove("file_dir.tmp/link"); remove("file_dir.tmp");
+    ASSERT_INT(0, symlink("file_end.tmp", "file_link1.tmp"));
+    ASSERT_INT(0, symlink("file_link1.tmp", "file_link2.tmp"));
+    for (int i = 0; i < 2; i++) {                                   /* a new file, an old one */
+        ASSERT_INT(SC_FILE_OK, sc_file_save("file_link2.tmp", i ? "two" : "one", 3));
+        ASSERT(is_link("file_link1.tmp") && is_link("file_link2.tmp") && !is_link("file_end.tmp"));
+        ASSERT_STR(i ? "two" : "one", content("file_end.tmp"));
+    }
+    ASSERT_INT(0, mkdir("file_dir.tmp", 0700));                     /* a link starts from its folder */
+    ASSERT_INT(0, symlink("end", "file_dir.tmp/link"));
+    ASSERT_INT(SC_FILE_OK, sc_file_save("file_dir.tmp/link", "dir", 3));
+    ASSERT_STR("dir", content("file_dir.tmp/end"));
+    ASSERT_INT(0, symlink("file_loop.tmp", "file_loop.tmp"));       /* leads nowhere */
+    ASSERT_INT(SC_FILE_ERROR, sc_file_save("file_loop.tmp", "x", 1));
+    ASSERT(is_link("file_loop.tmp"));
+    remove("file_end.tmp"); remove("file_link1.tmp"); remove("file_link2.tmp"); remove("file_loop.tmp");
+    remove("file_dir.tmp/end"); remove("file_dir.tmp/link");
+    ASSERT_INT(0, remove("file_dir.tmp"));
+    PASS();
+}
+#endif
 TEST(file_failed_save_leaves_nothing_behind) {
     ASSERT_INT(SC_FILE_ERROR, sc_file_save(".", "x", 1));
     ASSERT(!sc_file_exists("..sc-tmp"));
@@ -142,6 +221,11 @@ void file_suite(void) {
     RUN_TEST(file_save_is_all_or_nothing);
     RUN_TEST(file_replace);
     RUN_TEST(file_replace_waits_for_a_busy_target);
+    RUN_TEST(file_save_from_many_threads);
+#ifndef _WIN32
+    RUN_TEST(file_save_after_a_crash);
+    RUN_TEST(file_save_keeps_symbolic_links);
+#endif
     RUN_TEST(file_failed_save_leaves_nothing_behind);
     RUN_TEST(file_truncate_and_sync);
     RUN_TEST(file_lock_within_a_process);

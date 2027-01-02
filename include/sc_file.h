@@ -5,7 +5,7 @@
  * sc_file.h
  * File operations that survive a crash, and a lock between processes.
  *
- * @sc_version 1.0.0
+ * @sc_version 1.0.1
  *
  * fclose() and rename() only hand data to the operating system. After a power
  * failure a file can be empty although every call succeeded. These functions
@@ -13,7 +13,8 @@
  *
  *   sc_file_save("settings.ini", text, strlen(text));   // all or nothing
  *
- * Only one process should write a file at a time. A lock takes care of that:
+ * To read a file, change it and save it again is more than one step. A lock keeps
+ * others out meanwhile:
  *
  *   sc_file_lock_t lock;
  *   if (sc_file_lock(&lock, "data.db.lock") == SC_FILE_OK) {
@@ -187,35 +188,123 @@ static inline char *_sc_path_concat(const char *a, const char *b) {
     return p;
 }
 
+#ifndef _WIN32
+/* The file that a path leads to, which need not exist, or NULL. Saving must not replace
+ * a symbolic link. Release it with SC_FREE. */
+static inline char *_sc_file_follow(const char *path) {
+    char *at = _sc_path_concat(path, "");
+    for (int links = 0; at; links++) {
+        char  name[4096], *next = realpath(at, NULL);
+        if (next) {
+            SC_FREE(at);
+            at = _sc_path_concat(next, "");
+            free(next);
+            return at;
+        }
+        ssize_t length = readlink(at, name, sizeof name);
+        if (length < 0) return at;                    /* a new file */
+        if (links == 40 || (size_t)length == sizeof name) break;
+        name[length] = '\0';
+        char *slash = name[0] == '/' ? NULL : strrchr(at, '/');   /* it starts from its folder */
+        if (slash) slash[1] = '\0';
+        next = _sc_path_concat(slash ? at : "", name);
+        SC_FREE(at);
+        at = next;
+    }
+    SC_FREE(at);
+    return NULL;
+}
+#endif
+
+/* All who save the same file put it together in the same temporary file, so they have
+ * to take turns. The system ends the turn of a program that dies. */
+#ifdef _WIN32
+/* Keeps others out with a second file, which is gone when its handle is closed.
+ * INVALID_HANDLE_VALUE if it cannot be created. */
+static inline HANDLE _sc_file_begin_save(const char *target) {
+    char  *name = _sc_path_concat(target, ".sc-lock");
+    HANDLE h    = INVALID_HANDLE_VALUE;
+    for (DWORD denied = 0; name; Sleep(1)) {
+        h = CreateFileA(name, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS,
+                        FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+        if (h != INVALID_HANDLE_VALUE) break;
+        DWORD e = GetLastError();
+        if (e == ERROR_SHARING_VIOLATION) continue;
+        /* While it is being deleted, access is denied. If it does not exist, the folder
+         * is read-only. */
+        if (e != ERROR_ACCESS_DENIED || denied++ >= SC_FILE_RETRY_MS ||
+            (GetFileAttributesA(name) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND &&
+             denied > 20)) break;
+    }
+    SC_FREE(name);
+    return h;
+}
+#else
+/* Open the temporary file and lock it, with the permissions of the file that it will
+ * replace, or NULL for a new one. Closing it ends the turn. */
+static inline FILE *_sc_file_begin_save(const char *temp, const struct stat *old) {
+    for (int missing = 0; missing < 20; ) {
+        struct stat mine, now;
+        int writable = 1, fd = open(temp, O_WRONLY | O_CREAT | O_CLOEXEC, old ? old->st_mode & 0777 : 0666);
+        if (fd < 0 && errno == EACCES) {             /* it belongs to a read-only file */
+            writable = 0;
+            fd = open(temp, O_RDONLY | O_CLOEXEC);
+            if (fd < 0 && errno == ENOENT) { missing++; continue; }      /* or the folder is read-only */
+        }
+        if (fd < 0) return NULL;
+        while (flock(fd, LOCK_EX) != 0 && errno == EINTR) { }
+        /* Whoever had it before has given it its final name. Then begin a new one. */
+        int current = fstat(fd, &mine) == 0 && stat(temp, &now) == 0
+                   && mine.st_ino == now.st_ino && mine.st_dev == now.st_dev;
+        if (current && writable) {
+            if (old) (void)fchmod(fd, old->st_mode & 0777);
+            FILE *fp = ftruncate(fd, 0) == 0 ? fdopen(fd, "wb") : NULL;
+            if (!fp) (void)close(fd);
+            return fp;
+        }
+        if (current) (void)unlink(temp);             /* left behind by a crash */
+        (void)close(fd);
+    }
+    return NULL;
+}
+#endif
+
 /* Make `data` the whole content of `path`. After an error or a crash the file
  * has its old content. Permissions and symbolic links are kept. The new data
- * is put together in <path>.sc-tmp. */
+ * is put together in <path>.sc-tmp. If several threads or programs save the same
+ * file, one waits for the other, and the last one wins. */
 static inline int sc_file_save(const char *path, const void *data, size_t size) {
     if (!path || !path[0] || (!data && size > 0)) return SC_FILE_ERROR;
     int rc = SC_FILE_ERROR;
+#ifdef _WIN32
     const char *target = path;
-#ifndef _WIN32
-    /* Follow a symbolic link so that the link itself survives. */
-    char *resolved = realpath(path, NULL);
-    if (resolved) target = resolved;
-#endif
     char *temp = _sc_path_concat(target, ".sc-tmp");
-    FILE *fp   = temp ? fopen(temp, "wb") : NULL;
+    HANDLE turn = temp ? _sc_file_begin_save(target) : INVALID_HANDLE_VALUE;
+    FILE  *fp   = turn != INVALID_HANDLE_VALUE ? fopen(temp, "wb") : NULL;
     if (fp) {
         int ok = size == 0 || fwrite(data, 1, size, fp) == size;
-#ifndef _WIN32
-        struct stat st;
-        if (ok && stat(target, &st) == 0) ok = fchmod(fileno(fp), st.st_mode & 07777) == 0;
-#endif
         ok = ok && sc_file_sync(fp) == SC_FILE_OK;
-        ok = fclose(fp) == 0 && ok;
+        ok = fclose(fp) == 0 && ok;              /* an open file cannot be renamed */
         if (ok) rc = _sc_file_move_over(temp, target, 1);
         if (rc != SC_FILE_OK) (void)remove(temp);
     }
-    SC_FREE(temp);
-#ifndef _WIN32
-    free(resolved);
+    if (turn != INVALID_HANDLE_VALUE) (void)CloseHandle(turn);
+#else
+    struct stat old;
+    char *target = _sc_file_follow(path);
+    char *temp   = target ? _sc_path_concat(target, ".sc-tmp") : NULL;
+    FILE *fp = temp ? _sc_file_begin_save(temp, stat(target, &old) == 0 ? &old : NULL) : NULL;
+    if (fp) {
+        int ok = size == 0 || fwrite(data, 1, size, fp) == size;
+        /* Writing may have cleared some of the permissions. */
+        if (ok && stat(target, &old) == 0) ok = fchmod(fileno(fp), old.st_mode & 07777) == 0;
+        if (ok && sc_file_sync(fp) == SC_FILE_OK) rc = _sc_file_move_over(temp, target, 1);
+        if (rc != SC_FILE_OK) (void)remove(temp);
+        (void)fclose(fp);                        /* now it is the turn of the next one */
+    }
+    SC_FREE(target);
 #endif
+    SC_FREE(temp);
     return rc;
 }
 
@@ -312,6 +401,6 @@ SC_HEADER_END
 
 #define SC_FILE_VERSION_MAJOR 1
 #define SC_FILE_VERSION_MINOR 0
-#define SC_FILE_VERSION_PATCH 0
+#define SC_FILE_VERSION_PATCH 1
 
 #endif /* SC_FILE_H */

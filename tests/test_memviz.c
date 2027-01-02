@@ -159,7 +159,31 @@ static void page(void) {
     sc_memviz_close();
 }
 
+/* Every source file has its own copy of a header's name. */
+static void names_of_files(void) {
+    enum { MANY = 600 };
+    static char copies[2][8] = { "same.h", "same.h" }, many[MANY][8];
+    CHECK(sc_memviz_start(10000) == 0);
+    for (int i = 0; i < 2; i++) _sc_free_at(_sc_alloc_from_at(NULL, 7, 0, copies[i], 5), "last.c", 6);
+    CHECK(sc_memviz_write_html("memviz.tmp") == 0);
+    const char *html = read_file("memviz.tmp");
+    CHECK(strstr(html, "],files=[\"more files\",\"same.h\",\"last.c\"];") != NULL);
+    CHECK(count(html, ",7,0,1,5,") == 2 && count(html, ",7,0,2,6,") == 2);
+
+    for (int i = 0; i < MANY; i++) {
+        (void)snprintf(many[i], sizeof many[i], "%d.c", i);
+        FREE(_sc_alloc_from_at(NULL, 9, 0, many[i], 1));
+    }
+    CHECK(sc_memviz_write_html("memviz.tmp") == 0);
+    html = read_file("memviz.tmp");
+    /* There is room for 512 names. Four are same.h, same.h, last.c and this file. */
+    CHECK(count(html, "\"507.c\"") == 1 && count(html, "\"508.c\"") == 0);
+    CHECK(count(html, ",9,0,0,1,") == MANY - 508);
+    sc_memviz_close();
+}
+
 int main(void) {
+    names_of_files();
     heap_events();
     arenas_and_pools();
     overwriting_and_stopping();

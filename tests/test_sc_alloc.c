@@ -397,6 +397,21 @@ TEST(alloc_hybrid_arena_resets_to_its_buffer) {
     sc_arena_destroy(&a);
     PASS();
 }
+/* As if a larger buffer could not be allocated. */
+TEST(alloc_hybrid_arena_without_a_buffer) {
+    sc_arena_t a;
+    sc_arena_init_hybrid(&a, NULL, 4096);
+    ASSERT_INT(0, sc_arena_capacity(&a));
+    void *first = sc_arena_alloc(&a, 100);
+    ASSERT(first != NULL);
+    for (int i = 0; i < 50; i++) ASSERT(sc_arena_alloc(&a, 64) != NULL);
+    sc_arena_reset(&a);
+    ASSERT_INT(0, sc_arena_used(&a));
+    ASSERT(sc_arena_alloc(&a, 100) == first);
+    sc_arena_destroy(&a);
+    ASSERT(sc_arena_alloc(&a, 8) == NULL);                 /* and not a leak */
+    PASS();
+}
 void alloc_suite(void) {
     RUN_TEST(alloc_uses_the_heap_by_default);
     RUN_TEST(alloc_uses_the_arena_of_the_scope);
@@ -420,4 +435,5 @@ void alloc_suite(void) {
     RUN_TEST(alloc_strings_follow_the_scope);
     RUN_TEST(alloc_custom_allocator);
     RUN_TEST(alloc_hybrid_arena_resets_to_its_buffer);
+    RUN_TEST(alloc_hybrid_arena_without_a_buffer);
 }

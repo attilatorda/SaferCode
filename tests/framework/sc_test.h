@@ -17,9 +17,13 @@
 #endif
 
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* What malloc() promises: 16, or 8 on 32-bit systems. */
+enum { SC_TEST_ALIGNMENT = 2 * sizeof(void*) };
 
 void *sc_test_malloc(size_t size);
 void *sc_test_calloc(size_t count, size_t size);
@@ -35,6 +39,8 @@ void sc_test_fail_alloc(int skip);
 /* 1 if the failure requested above has happened. */
 int  sc_test_alloc_failed(void);
 long sc_test_live_allocs(void);
+/* Requests for memory so far, also those that failed. */
+long sc_test_requests(void);
 
 /* Record panics instead of aborting. Ends with the test. */
 void        sc_test_catch_panics(void);

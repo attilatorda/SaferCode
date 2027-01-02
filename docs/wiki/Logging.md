@@ -27,7 +27,8 @@ int main(void) {
 | `SC_LOG_SYSLOG` | `NULL` | the system log of this computer (Linux, macOS) |
 | `SC_LOG_SYSLOG` | `"host:port"` | a log server, one UDP packet per message (RFC 5424) |
 
-If the target fails, the message goes to the fallback.
+If the target fails, the message goes to the fallback. A server that cannot be reached is
+left alone for 5 seconds, so that not every message has to wait for it.
 
 ## Options
 

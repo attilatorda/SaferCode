@@ -4,7 +4,8 @@
 
 CI builds and tests every change with GCC and Clang on Linux, Clang on macOS, and
 MSVC and MinGW GCC on Windows, plus the address, undefined-behaviour and thread
-sanitizers. SaferCode needs C11.
+sanitizers. With MSVC also for 32 bits; there, memory from the heap is aligned to 8 bytes
+and not to 16, as with `malloc`. SaferCode needs C11.
 
 ## Is it thread-safe?
 
@@ -31,7 +32,7 @@ Clang on Windows behaves like GCC.
 No. C23 added `strdup`, `strndup`, `memccpy` and `memset_explicit`, which are
 useful, but no string that knows its length or grows. There is a
 [proposal](https://www.open-std.org/JTC1/SC22/wg14/www/docs/n3306.pdf) for a string
-buffer type.
+buffer type. See [Compared with modern C](Compared-With-Modern-C) for the other features.
 
 ## What does a block cost?
 

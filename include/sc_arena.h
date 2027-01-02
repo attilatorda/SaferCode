@@ -5,7 +5,7 @@
  * sc_arena.h
  * Arena allocator: many cheap allocations, freed all at once.
  *
- * @sc_version 1.2.0
+ * @sc_version 1.2.1
  *
  *   sc_arena_t arena;
  *   if (sc_arena_init(&arena, 4096) != 0) return -1;
@@ -170,11 +170,13 @@ static inline void sc_arena_init_fixed(sc_arena_t *arena, void *buffer, size_t s
     arena->capacity = arena->total_capacity = arena->own_capacity = size;
 }
 
-/* Use the caller's buffer first and heap blocks once it is full. Needs
- * sc_arena_destroy(), which frees the heap blocks but not the buffer. */
+/* Use the caller's buffer first and heap blocks once it is full, or from the start if
+ * the buffer is NULL. Needs sc_arena_destroy(), which frees the heap blocks but not
+ * the buffer. */
 static inline void sc_arena_init_hybrid(sc_arena_t *arena, void *buffer, size_t size) {
     if (!arena) return;
-    sc_arena_init_fixed(arena, buffer, size);
+    if (buffer) sc_arena_init_fixed(arena, buffer, size);
+    else        sc_arena_init_fixed(arena, arena, 0);      /* an address, but no room */
     arena->type = SC_ARENA_HYBRID;
 }
 
@@ -414,6 +416,6 @@ SC_HEADER_END
 
 #define SC_ARENA_VERSION_MAJOR 1
 #define SC_ARENA_VERSION_MINOR 2
-#define SC_ARENA_VERSION_PATCH 0
+#define SC_ARENA_VERSION_PATCH 1
 
 #endif /* SC_ARENA_H */

@@ -5,7 +5,7 @@
  * sc_sync.h
  * Mutex, condition variable and thread start/join over Win32 and pthreads.
  *
- * @sc_version 1.2.0
+ * @sc_version 1.2.1
  *
  * Internal building block of the other headers. Use sc_thread.h in programs.
  * Mutexes and condition variables can be initialised statically, so they are
@@ -140,6 +140,15 @@ static inline void _sc_thread_join(_sc_os_thread_t t) {
 #endif
 }
 
+/* Nobody will wait for the thread. */
+static inline void _sc_thread_detach(_sc_os_thread_t t) {
+#ifdef _WIN32
+    (void)CloseHandle(t);
+#else
+    (void)pthread_detach(t);
+#endif
+}
+
 static inline void _sc_sleep_ms(unsigned ms) {
 #ifdef _WIN32
     Sleep((DWORD)ms);
@@ -176,6 +185,6 @@ static inline size_t _sc_thread_self(void) {
 
 #define SC_SYNC_VERSION_MAJOR 1
 #define SC_SYNC_VERSION_MINOR 2
-#define SC_SYNC_VERSION_PATCH 0
+#define SC_SYNC_VERSION_PATCH 1
 
 #endif /* SC_SYNC_H */

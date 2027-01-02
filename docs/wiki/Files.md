@@ -65,6 +65,10 @@ into it.
 Crash-safe saving waits for the disk, which takes milliseconds rather than
 microseconds. Do not use it for every small change.
 
+If several threads or programs save the same file, they take turns, and the last one wins.
+The new content is put together in `<path>.sc-tmp`. On Windows, `<path>.sc-lock` exists for
+the same moment.
+
 ## Reading binary data
 
 A length in a file or packet is a claim by whoever wrote it. `sc_reader_t` checks

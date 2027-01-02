@@ -184,12 +184,33 @@ TEST(log_http_errors_use_the_fallback) {
         ASSERT_INT(0, sc_log_init(SC_LOG_HTTP, SC_LOG_INFO, local(server.port, "")));
         ASSERT_INT(0, sc_log_set_fallback(SC_LOG_FILE, path));
         sc_log_message(SC_LOG_INFO, "refused");
+        ASSERT_INT(replies[i][0] == '\0', _sc_log_unreachable(&_sc_logger.main));
         sc_log_close();
         sc_test_server_finish(&server);
         ASSERT_CONTAINS(server.received, "POST / HTTP/1.1\r\n");
         ASSERT(sc_test_read_file(path, text, sizeof text) > 0);
         ASSERT_CONTAINS(text, "refused");
     }
+    remove(path);
+    PASS();
+}
+/* Every message used to wait for a server that is not there. */
+TEST(log_http_does_not_try_again_at_once) {
+    const char *path = "log_http_rest.tmp";
+    remove(path);
+    ASSERT_INT(0, sc_log_init(SC_LOG_HTTP, SC_LOG_INFO, local(sc_test_closed_port(), "")));
+    ASSERT_INT(0, sc_log_set_fallback(SC_LOG_FILE, path));
+    ASSERT(!_sc_log_unreachable(&_sc_logger.main));
+    sc_log_message(SC_LOG_INFO, "first");
+    ASSERT(_sc_log_unreachable(&_sc_logger.main));
+    uint64_t start = _sc_clock_ms();
+    for (int i = 0; i < 100; i++) sc_log_message(SC_LOG_INFO, "number %d", i);
+    ASSERT(_sc_clock_ms() - start < 100 * SC_LOG_TIMEOUT_MS / 2);
+    _sc_logger.main.failed_at -= SC_LOG_RETRY_SECONDS;
+    ASSERT(!_sc_log_unreachable(&_sc_logger.main));              /* later it tries again */
+    sc_log_close();
+    ASSERT(sc_test_read_file(path, text, sizeof text) > 0);
+    ASSERT_CONTAINS(text, "first"); ASSERT_CONTAINS(text, "number 1");
     remove(path);
     PASS();
 }
@@ -496,6 +517,7 @@ void log_suite(void) {
     RUN_TEST(log_network_fallback_connects);
     RUN_TEST(log_http_posts_the_message);
     RUN_TEST(log_http_errors_use_the_fallback);
+    RUN_TEST(log_http_does_not_try_again_at_once);
     RUN_TEST(log_threads_do_not_mix_lines);
     RUN_TEST(log_out_of_memory_cuts_the_message);
     RUN_TEST(log_json_lines);

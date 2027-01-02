@@ -44,7 +44,8 @@ printf("key: " SC_VIEW_FMT "\n", SC_VIEW_ARG(key));
 
 Positions outside the text are cut to its end, so a slice cannot reach past it. The
 number functions return -1 for anything that is not exactly one number in range:
-`""`, `"12abc"`, `" 1"`, or too large.
+`""`, `"12abc"`, `" 1"`, or too large. `"1.5"` is always 1.5, also after `setlocale` for a
+language that writes `1,5`.
 
 A view is only valid as long as the text it refers to. Do not keep a view of a
 string that you free or append to.

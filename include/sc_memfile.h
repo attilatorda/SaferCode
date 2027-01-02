@@ -5,7 +5,7 @@
  * sc_memfile.h
  * One file interface over five storage strategies.
  *
- * @sc_version 1.0.0
+ * @sc_version 1.0.1
  *
  * Modes
  *   SC_MEMFILE_MEMORY_VOLATILE   load into memory, discard changes on close
@@ -370,7 +370,10 @@ static inline size_t sc_memfile_write(const void *ptr, size_t size, size_t count
 
     size_t total, end;
     if (sc_size_mul(size, count, &total) != 0 || sc_size_add(mf->pos, total, &end) != 0) return 0;
+    /* The data may be a part of this file, which moves when it grows. */
+    size_t inside = (uintptr_t)ptr - (uintptr_t)mf->data;
     if (_sc_memfile_reserve(mf, end) != 0) return 0;
+    if (inside < mf->size) ptr = mf->data + inside;
 
     if (mf->active_mode == SC_MEMFILE_MEMORY_WRITETHRU) {
         /* Disk first, so memory never claims something the disk refused. */
@@ -378,7 +381,7 @@ static inline size_t sc_memfile_write(const void *ptr, size_t size, size_t count
             fwrite(ptr, 1, total, mf->fp) != total || fflush(mf->fp) != 0) return 0;
     }
     if (mf->pos > mf->size) memset(mf->data + mf->size, 0, mf->pos - mf->size);
-    memcpy(mf->data + mf->pos, ptr, total);
+    memmove(mf->data + mf->pos, ptr, total);
     mf->pos = end;
     if (mf->size < end) mf->size = end;
     mf->dirty = 1;
@@ -508,6 +511,6 @@ SC_HEADER_END
 
 #define SC_MEMFILE_VERSION_MAJOR 1
 #define SC_MEMFILE_VERSION_MINOR 0
-#define SC_MEMFILE_VERSION_PATCH 0
+#define SC_MEMFILE_VERSION_PATCH 1
 
 #endif /* SC_MEMFILE_H */

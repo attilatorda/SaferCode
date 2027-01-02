@@ -5,7 +5,7 @@
  * sc_comp.h
  * Components: give single objects an extra ability, without a new class.
  *
- * @sc_version 1.3.0
+ * @sc_version 1.3.1
  *
  *   typedef struct { char text[40]; } tooltip;
  *   static void tooltip_free(void *t) { FREE(t); }
@@ -51,6 +51,7 @@ typedef struct {
 
 static inline void _sc_comp_free_all(struct sc_components *components) {
     _sc_comp_table_t *t = (_sc_comp_table_t*)(void*)components;
+    t->capacity = 0;                   /* no new ones: the table would move */
     while (t->count > 0) {             /* the newest first */
         t->count--;
         if (t->entry[t->count].type->destroy) t->entry[t->count].type->destroy(t->entry[t->count].component);
@@ -64,7 +65,7 @@ static inline _sc_comp_table_t *_sc_comp_table(const void *object) {
 
 static inline int _sc_comp_add(void *object, const sc_comp_type_t *type, void *component) {
     _sc_comp_table_t *t = _sc_comp_table(object);
-    if (!component || !sc_obj_class(object)) return -1;
+    if (!component || !sc_obj_class(object) || (t && t->capacity == 0)) return -1;
     for (size_t i = 0; t && i < t->count; i++)
         if (t->entry[i].type == type) return -1;
     if (!t || t->count == t->capacity) {
@@ -105,7 +106,8 @@ static inline void *_sc_comp_remove(void *object, const sc_comp_type_t *type) {
 }
 
 /* The object now owns the component. 0 on success. -1 if it has one of this type
- * already, or if memory runs out; the component is then still yours. */
+ * already, if its components are just being destroyed, or if memory runs out; the
+ * component is then still yours. */
 #define SC_ADD_COMPONENT(object, type, component) \
     _sc_comp_add((object), &SC_Comp_##type, 1 ? (component) : (type*)0)
 /* A pointer to the component, or NULL. */
@@ -117,6 +119,6 @@ SC_HEADER_END
 
 #define SC_COMP_VERSION_MAJOR 1
 #define SC_COMP_VERSION_MINOR 3
-#define SC_COMP_VERSION_PATCH 0
+#define SC_COMP_VERSION_PATCH 1
 
 #endif /* SC_COMP_H */

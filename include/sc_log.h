@@ -5,7 +5,7 @@
  * sc_log.h
  * Logging to the console, a file, the network or the system log.
  *
- * @sc_version 2.0.0
+ * @sc_version 2.0.1
  *
  *   sc_log_init(SC_LOG_FILE, SC_LOG_INFO, "app.log");
  *   sc_log_set_fallback(SC_LOG_CONSOLE, NULL);
@@ -73,7 +73,8 @@
 #ifndef SC_LOG_TIMEOUT_MS
 #  define SC_LOG_TIMEOUT_MS 1000
 #endif
-/* After a failed connection, use the fallback this long before retrying. */
+/* After a failed connection, or if an HTTP server does not answer, use the fallback
+ * this long before trying again. */
 #ifndef SC_LOG_RETRY_SECONDS
 #  define SC_LOG_RETRY_SECONDS 5
 #endif
@@ -578,21 +579,29 @@ static inline int _sc_log_sink_open(_sc_log_sink_t *k, sc_log_target_t target, c
     return 0;
 }
 
+/* 1 if the other side could not be reached a moment ago. Trying it again with every
+ * message would make the program wait each time. */
+static inline int _sc_log_unreachable(const _sc_log_sink_t *k) {
+    time_t now = time(NULL);
+    return k->has_failed && now >= k->failed_at && now - k->failed_at < SC_LOG_RETRY_SECONDS;
+}
+static inline void _sc_log_remember(_sc_log_sink_t *k, int failed) {
+    k->has_failed = failed;
+    if (failed) k->failed_at = time(NULL);
+}
+
 /* TCP, UDP or the local system log. The connection is kept. */
 static inline int _sc_log_send_socket(_sc_log_sink_t *k, const char *text, size_t len) {
     if (!k->sock_open) {
-        time_t now = time(NULL);
-        if (k->has_failed && now >= k->failed_at && now - k->failed_at < SC_LOG_RETRY_SECONDS)
-            return -1;
+        if (_sc_log_unreachable(k)) return -1;
         if ((k->target != SC_LOG_SYSLOG ? _sc_log_connect(k->param, strlen(k->param), SOCK_STREAM, &k->sock)
              : k->param[0]            ? _sc_log_connect(k->param, strlen(k->param), SOCK_DGRAM, &k->sock)
                                       : _sc_log_connect_local(&k->sock)) != 0) {
-            k->has_failed = 1;
-            k->failed_at  = now;
+            _sc_log_remember(k, 1);
             return -1;
         }
-        k->sock_open  = 1;
-        k->has_failed = 0;
+        k->sock_open = 1;
+        _sc_log_remember(k, 0);
     }
     if (_sc_socket_send_all(k->sock, text, len) == 0) return 0;
     _sc_socket_close(k->sock);
@@ -601,6 +610,7 @@ static inline int _sc_log_send_socket(_sc_log_sink_t *k, const char *text, size_
 }
 
 static inline int _sc_log_send_http(_sc_log_sink_t *k, const char *text, size_t len) {
+    if (_sc_log_unreachable(k)) return -1;
     size_t address_len = _sc_log_address_len(k->param);
     const char *path = k->param[address_len] ? k->param + address_len : "/";
     char header[1024];
@@ -617,8 +627,8 @@ static inline int _sc_log_send_http(_sc_log_sink_t *k, const char *text, size_t 
     if (header_len <= 0 || (size_t)header_len >= sizeof header) return -1;
 
     _sc_socket_t s;
-    if (_sc_log_connect(k->param, address_len, SOCK_STREAM, &s) != 0) return -1;
-    int rc = -1;
+    if (_sc_log_connect(k->param, address_len, SOCK_STREAM, &s) != 0) { _sc_log_remember(k, 1); return -1; }
+    int rc = -1, answered = 0;
     if (_sc_socket_send_all(s, header, (size_t)header_len) == 0 &&
         _sc_socket_send_all(s, text, len) == 0) {
         /* "HTTP/1.1 204 No Content": the class of the status is byte 9 */
@@ -634,9 +644,11 @@ static inline int _sc_log_send_http(_sc_log_sink_t *k, const char *text, size_t 
             got += (size_t)n;
         }
         reply[got] = '\0';
+        answered   = got > 0;
         if (got == sizeof reply - 1 && strncmp(reply, "HTTP/1.", 7) == 0 && reply[9] == '2') rc = 0;
     }
     _sc_socket_close(s);
+    _sc_log_remember(k, !answered);          /* "500 Internal Server Error" is an answer */
     return rc;
 }
 
@@ -944,6 +956,6 @@ SC_HEADER_END
 
 #define SC_LOG_VERSION_MAJOR 2
 #define SC_LOG_VERSION_MINOR 0
-#define SC_LOG_VERSION_PATCH 0
+#define SC_LOG_VERSION_PATCH 1
 
 #endif /* SC_LOG_H */

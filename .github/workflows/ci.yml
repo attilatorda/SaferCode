@@ -31,6 +31,7 @@ jobs:
           - { name: macOS Clang,         os: macos-latest,   args: "" }
           - { name: Coverage,            os: ubuntu-latest,  args: -G Ninja -DCMAKE_C_COMPILER=gcc -DSAFERCODE_COVERAGE=ON -DSAFERCODE_BUILD_EXAMPLES=OFF, coverage: true }
           - { name: Windows MSVC,        os: windows-latest, args: "" }
+          - { name: Windows MSVC 32-bit, os: windows-latest, args: -A Win32 }
           - { name: Windows MinGW,       os: windows-latest, args: -G Ninja -DCMAKE_C_COMPILER=gcc }
     env:
       CONFIG: ${{ matrix.config || 'Debug' }}

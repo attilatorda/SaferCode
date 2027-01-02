@@ -5,7 +5,7 @@
  * sc_view.h
  * String views: look at part of a text without copying it.
  *
- * @sc_version 1.0.0
+ * @sc_version 1.0.1
  *
  * A view is a pointer and a length. It can show a C string, an SC_String, a
  * line of a memfile, or a piece of any of them. Taking a view allocates
@@ -31,8 +31,10 @@
 
 #include "sc_platform.h"   /* first: it selects the system's feature set */
 
+#include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -169,8 +171,8 @@ static inline sc_view_t sc_view_trim(sc_view_t v) {
  *
  *   while (sc_view_split(&rest, SC_VIEW(","), &part)) { ... }
  *
- * "a,,b" gives "a", "" and "b". "a," gives "a" and "". An empty text gives
- * nothing. After the last part, rest.data is NULL. */
+ * "a,,b" gives "a", "" and "b". "a," gives "a" and "". An empty text gives one
+ * empty part. After the last part, rest.data is NULL. */
 static inline int sc_view_split(sc_view_t *rest, sc_view_t separator, sc_view_t *part) {
     if (!rest || !part || !rest->data) return 0;
     size_t at = separator.length ? sc_view_find(*rest, separator) : SC_VIEW_NOT_FOUND;
@@ -217,14 +219,39 @@ static inline int sc_view_to_i64(sc_view_t v, int64_t *out) {
     return 0;
 }
 
-/* Up to 127 characters, in any form strtod() knows. */
+/* After setlocale(), strtod() wants the decimal sign of that language, such as a comma,
+ * in place of the point. Returns the new length. */
+static inline size_t _sc_view_local_point(char *text, size_t length, size_t room) {
+    char   sample[32], *point = strchr(text, '.');
+    int    n     = snprintf(sample, sizeof sample, "%.1f", 1.0);
+    size_t width = n > 2 && (size_t)n < sizeof sample ? (size_t)n - 2 : 0;
+    if (!point || width == 0 || length + width > room) return length;
+    memmove(point + width, point + 1, length - (size_t)(point - text));
+    memcpy(point, sample + 1, width);
+    return length + width - 1;
+}
+
+/* Up to 127 characters, in any form strtod() knows, also "inf" and "nan". A point works
+ * in every locale; if the current one has another decimal sign, that works, too. 1e999
+ * is out of range. 1e-999 is not: the nearest number is 0. */
 static inline int sc_view_to_f64(sc_view_t v, double *out) {
-    char text[128], *end;
-    if (!out || v.length == 0 || v.length >= sizeof text || _sc_is_space(v.data[0])) return -1;
-    memcpy(text, v.data, v.length);
-    text[v.length] = '\0';
+    enum { LONGEST = 127 };
+    char   text[LONGEST + 9], *end;
+    size_t length = v.length;
+    if (!out || length == 0 || length > LONGEST || _sc_is_space(v.data[0])) return -1;
+    memcpy(text, v.data, length);
+    text[length] = '\0';
+    int before = errno;
+    errno = 0;
     double d = strtod(text, &end);
-    if (end != text + v.length) return -1;
+    if (end != text + length) {
+        length = _sc_view_local_point(text, length, sizeof text);
+        errno = 0;
+        d = strtod(text, &end);
+    }
+    int too_large = errno == ERANGE && (d > 1 || d < -1);
+    errno = before;
+    if (too_large || end != text + length) return -1;
     *out = d;
     return 0;
 }
@@ -287,6 +314,6 @@ SC_HEADER_END
 
 #define SC_VIEW_VERSION_MAJOR 1
 #define SC_VIEW_VERSION_MINOR 0
-#define SC_VIEW_VERSION_PATCH 0
+#define SC_VIEW_VERSION_PATCH 1
 
 #endif /* SC_VIEW_H */

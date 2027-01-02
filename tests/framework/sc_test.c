@@ -11,18 +11,19 @@
 #endif
 
 static _sc_mutex_t lock = _SC_MUTEX_INIT;
-static long live_allocs;
+static long live_allocs, requests;
 static int  fail_countdown = -1;
 static int  alloc_failed;
 static int  tests_run, tests_failed;
 static int  panics;
 static char last_panic[1024];
-static const char *own_path;
+static const char *own_path = "";
 
 /* ---- allocator -------------------------------------------------------- */
 static int should_fail(void) {
     int fail = 0;
     _sc_mutex_lock(&lock);
+    requests++;
     if (fail_countdown == 0) { fail = 1; alloc_failed = 1; }
     if (fail_countdown >= 0) fail_countdown--;
     if (!fail) live_allocs++;
@@ -62,10 +63,21 @@ void sc_test_fail_alloc(int skip) {
     alloc_failed   = 0;
     _sc_mutex_unlock(&lock);
 }
-int sc_test_alloc_failed(void) { return alloc_failed; }
+int sc_test_alloc_failed(void) {
+    _sc_mutex_lock(&lock);
+    int failed = alloc_failed;
+    _sc_mutex_unlock(&lock);
+    return failed;
+}
 long sc_test_live_allocs(void) {
     _sc_mutex_lock(&lock);
     long n = live_allocs;
+    _sc_mutex_unlock(&lock);
+    return n;
+}
+long sc_test_requests(void) {
+    _sc_mutex_lock(&lock);
+    long n = requests;
     _sc_mutex_unlock(&lock);
     return n;
 }
@@ -156,6 +168,7 @@ long sc_test_read_file(const char *path, char *out, size_t out_size) {
     return (long)n;
 }
 
+#ifndef SC_TEST_NO_SUITES   /* the feature matrix has a main() of its own */
 /* ---- main ------------------------------------------------------------- */
 typedef struct { const char *name; void (*run)(void); } suite_t;
 #define SUITE(name) void name##_suite(void);
@@ -192,3 +205,4 @@ int main(int argc, char **argv) {
     printf("%d test(s), %d failed\n", tests_run, tests_failed);
     return tests_failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
+#endif /* SC_TEST_NO_SUITES */

@@ -14,5 +14,7 @@
 - [Logging](Logging)
 - [Checking your code](Checker)
 - [Compared with plain C](Compared-With-Plain-C)
+- [Compared with modern C](Compared-With-Modern-C)
+- [Feature matrix](Feature-Matrix)
 - [Coming from C++](Coming-From-CPP)
 - [Questions and limits](Questions-And-Limits)

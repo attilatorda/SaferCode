@@ -1,5 +1,8 @@
 # Compared with plain C
 
+This page is about mistakes and speed. For what each feature adds to the language, see
+[Compared with modern C](Compared-With-Modern-C).
+
 Both tables come from programs in the repository, so you can repeat them on your
 own machine: [`compare/`](https://github.com/attilatorda/SaferCode/tree/main/compare)
 and [`benchmarks/`](https://github.com/attilatorda/SaferCode/tree/main/benchmarks).

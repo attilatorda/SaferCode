@@ -70,6 +70,52 @@ TEST(vec_foreach_and_once) {
     SC_VEC_FREE(v);
     PASS();
 }
+/* The value used to be read after the elements had moved. */
+TEST(vec_insert_one_of_its_own) {
+    typedef struct { int n; char rest[600]; } large_t;
+    int     *v = NULL;
+    large_t *w = NULL, one = { 0, { 0 } };
+    for (int i = 1; i <= 3; i++) {
+        one.n = i; one.rest[599] = (char)i;
+        ASSERT_INT(0, SC_VEC_PUSH(v, i)); ASSERT_INT(0, SC_VEC_PUSH(w, one));
+    }
+    ASSERT_INT(0, SC_VEC_INSERT(v, 0, v[2])); ASSERT_INT(0, SC_VEC_INSERT(w, 0, w[2]));
+    static const int expected[] = { 3, 1, 2, 3 };
+    for (int i = 0; i < 4; i++) {
+        ASSERT_INT(expected[i], v[i]); ASSERT_INT(expected[i], w[i].n); ASSERT_INT(expected[i], w[i].rest[599]);
+    }
+    SC_VEC_FREE(v); SC_VEC_FREE(w);
+    PASS();
+}
+/* This used to compile only if the element type was not written with a star. */
+static int asked;
+static const char **names(const char **list) { asked++; return list; }
+TEST(vec_foreach_with_pointers) {
+    const char **v = NULL;
+    size_t       length = 0;
+    int          seen = 0;
+    SC_VEC_FOREACH(const char *, s, v) length += strlen(*s);
+    ASSERT_INT(0, SC_VEC_PUSH(v, "a")); ASSERT_INT(0, SC_VEC_PUSH(v, "bc")); ASSERT_INT(0, SC_VEC_PUSH(v, "def"));
+    SC_VEC_FOREACH(const char *, s, names(v)) length += strlen(*s);
+    ASSERT_INT(6, length); ASSERT_INT(1, asked);
+    SC_VEC_FOREACH(const char *, s, v) {
+        if (**s == 'b') break;                              /* leaves all of it */
+        SC_VEC_FOREACH(const char *, inner, v) { if (**inner == 'b') continue; seen++; }
+    }
+    ASSERT_INT(2, seen);
+    SC_VEC_FREE(v);
+    PASS();
+}
+/* With GCC, the length had already changed when the value was read. */
+TEST(vec_push_what_it_knows_itself) {
+    size_t *v = NULL;
+    for (size_t i = 0; i < 20; i++) ASSERT_INT(0, SC_VEC_PUSH(v, SC_VEC_LEN(v)));
+    for (size_t i = 0; i < 20; i++) ASSERT_INT(i, v[i]);
+    for (size_t i = 0; i < 20; i++) ASSERT_INT(0, SC_VEC_PUSH(v, SC_VEC_LAST(v)));
+    ASSERT_INT(40, SC_VEC_LEN(v)); ASSERT_INT(19, v[20]); ASSERT_INT(19, v[39]);
+    SC_VEC_FREE(v);
+    PASS();
+}
 static int add_to(int **list, int value) { return SC_VEC_PUSH(*list, value); }
 TEST(vec_through_a_pointer_and_in_scopes) {
     int *v = NULL;
@@ -127,6 +173,9 @@ void vec_suite(void) {
     RUN_TEST(vec_insert_and_remove);
     RUN_TEST(vec_append_resize_reserve);
     RUN_TEST(vec_foreach_and_once);
+    RUN_TEST(vec_insert_one_of_its_own);
+    RUN_TEST(vec_foreach_with_pointers);
+    RUN_TEST(vec_push_what_it_knows_itself);
     RUN_TEST(vec_through_a_pointer_and_in_scopes);
     RUN_TEST(vec_keeps_its_content_when_memory_runs_out);
     RUN_TEST(vec_wrong_index_ends_the_program);

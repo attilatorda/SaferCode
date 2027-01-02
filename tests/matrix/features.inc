@@ -1,0 +1,40 @@
+/* The rows and columns of the matrix.
+ *
+ * FEATURE(name, title, page, memory, value, sharing)
+ *   memory   NONE, SCOPE (from the current scope), HEAP (always), BOTH
+ *   value    what a container can hold: NOTHING, MOVES, or STAYS if its address
+ *            must not change
+ *   sharing  PLAIN (nothing to share), SAFE (threads may share it), ONE (one
+ *            thread at a time)
+ * matrix.c tests each of these claims. */
+FEATURE(alloc,      "`ALLOC` on the heap",       "Context-Aware-Allocation", SCOPE, MOVES,   SAFE)
+FEATURE(arena,      "arenas",                    "Arenas",                   HEAP,  STAYS,   ONE)
+FEATURE(stack,      "stack scopes",              "Context-Aware-Allocation", NONE,  NOTHING, SAFE)
+FEATURE(pool,       "pools",                     "Containers",               SCOPE, STAYS,   ONE)
+FEATURE(cleanup,    "automatic clean-up",        "Automatic-Cleanup",        NONE,  NOTHING, PLAIN)
+FEATURE(rc,         "shared objects",            "Containers",               SCOPE, MOVES,   SAFE)
+FEATURE(reftracker, "reference trackers",        "Finding-Memory-Errors",    SCOPE, STAYS,   ONE)
+FEATURE(string,     "strings",                   "Strings",                  SCOPE, MOVES,   ONE)
+FEATURE(view,       "string views",              "Strings",                  NONE,  MOVES,   PLAIN)
+FEATURE(builder,    "string builders",           "Strings",                  SCOPE, MOVES,   ONE)
+FEATURE(utf8,       "UTF-8",                     "Strings",                  SCOPE, NOTHING, PLAIN)
+FEATURE(vec,        "vectors",                   "Containers",               SCOPE, MOVES,   ONE)
+FEATURE(map,        "hash maps",                 "Containers",               SCOPE, MOVES,   ONE)
+FEATURE(optional,   "optionals",                 "Containers",               NONE,  MOVES,   PLAIN)
+FEATURE(access,     "checked access",            "Containers",               NONE,  NOTHING, PLAIN)
+FEATURE(reader,     "binary reader",             "Files",                    NONE,  MOVES,   PLAIN)
+FEATURE(money,      "money",                     "Money-And-Units",          NONE,  MOVES,   PLAIN)
+FEATURE(units,      "units",                     "Money-And-Units",          NONE,  MOVES,   PLAIN)
+FEATURE(iface,      "interfaces",                "Objects",                  NONE,  MOVES,   PLAIN)
+FEATURE(obj,        "classes",                   "Objects",                  SCOPE, MOVES,   ONE)
+FEATURE(signal,     "signals",                   "Objects",                  NONE,  MOVES,   ONE)
+FEATURE(msg,        "messages",                  "Objects",                  BOTH,  STAYS,   SAFE)
+FEATURE(comp,       "components",                "Objects",                  SCOPE, MOVES,   ONE)
+FEATURE(thread,     "threads and locks",         "Threads",                  HEAP,  STAYS,   SAFE)
+FEATURE(queue,      "queues",                    "Threads",                  SCOPE, STAYS,   SAFE)
+FEATURE(file,       "crash-safe files",          "Files",                    HEAP,  NOTHING, SAFE)
+FEATURE(memfile,    "files in memory",           "Files",                    HEAP,  MOVES,   ONE)
+FEATURE(log,        "logging",                   "Logging",                  HEAP,  NOTHING, SAFE)
+FEATURE(panic,      "panics",                    "Finding-Memory-Errors",    NONE,  NOTHING, SAFE)
+FEATURE(sentinel,   "sentinel",                  "Finding-Memory-Errors",    NONE,  NOTHING, SAFE)
+FEATURE(memviz,     "memory map",                "Finding-Memory-Errors",    NONE,  NOTHING, SAFE)

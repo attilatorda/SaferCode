@@ -66,7 +66,9 @@ static void child_context_double_free(void) {
 static void child_leak(void) {
     sc_sentinel_report_leaks_at_exit();
     sc_sentinel_report_leaks_at_exit();
-    char *p = (char*)ALLOC(100), *q = (char*)SC_ALLOC(23);
+    static char *p, *q;                    /* static, or LeakSanitizer reports them as well */
+    p = (char*)ALLOC(100);
+    q = (char*)SC_ALLOC(23);
     if (p && q) { p[0] = 1; q[0] = 2; }
 }
 SC_INTERFACE(talker, const char *(*speak)(const void *self););

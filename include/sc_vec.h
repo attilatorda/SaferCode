@@ -5,7 +5,7 @@
  * sc_vec.h
  * A growing array of any type, used like an ordinary pointer.
  *
- * @sc_version 1.1.0
+ * @sc_version 1.1.1
  *
  *   int *numbers = NULL;                     // an empty vector
  *   if (SC_VEC_PUSH(numbers, 42) != 0) ...   // -1 if memory runs out
@@ -25,7 +25,8 @@
  *   - Growing may move the elements. Pointers to them are invalid after
  *     PUSH, INSERT, APPEND, RESIZE and RESERVE, as with std::vector.
  *   - Macros may evaluate the vector and the index more than once. The pushed
- *     value is evaluated once.
+ *     value is evaluated once. It may read the vector, as in
+ *     SC_VEC_PUSH(v, SC_VEC_LAST(v)), but must not add to it or remove from it.
  *   - To let a function add to your vector, pass it the address of the pointer
  *     and write SC_VEC_PUSH(*list, x).
  */
@@ -52,6 +53,11 @@ static inline _sc_vec_head_t *_sc_vec_head(const void *vec) {
 }
 static inline size_t _sc_vec_length(const void *vec)   { return vec ? _sc_vec_head(vec)->f.length : 0; }
 static inline size_t _sc_vec_capacity(const void *vec) { return vec ? _sc_vec_head(vec)->f.capacity : 0; }
+/* NULL for an empty vector. */
+static inline const void *_sc_vec_end(const void *vec, size_t element) {
+    size_t length = _sc_vec_length(vec);
+    return length ? (const char*)vec + length * element : NULL;
+}
 /* Makes an expression usable as a statement without a warning. */
 static inline int _sc_vec_status(int status) { return status; }
 
@@ -83,6 +89,14 @@ static inline int _sc_vec_grow(void *variable, const void *vec, size_t element, 
     return _sc_vec_reserve(variable, element, _sc_grow_capacity(capacity, needed, 8), file, line);
 }
 
+/* Where the next element goes. Only after _sc_vec_grow(): the vector is not NULL. */
+static inline size_t _sc_vec_next(const void *vec) { return _sc_vec_head(vec)->f.length; }
+/* The new element is in its place. */
+static inline int _sc_vec_added(void *vec) {
+    _sc_vec_head(vec)->f.length++;
+    return 0;
+}
+
 /* Returns the index of the element that is removed. */
 static inline size_t _sc_vec_pop(void *vec, const char *file, int line) {
     size_t length = _sc_vec_length(vec);
@@ -90,17 +104,25 @@ static inline size_t _sc_vec_pop(void *vec, const char *file, int line) {
     return _sc_vec_head(vec)->f.length = length - 1;
 }
 
-/* Open a gap for one element at `index`. */
-static inline int _sc_vec_gap(void *variable, size_t element, size_t index, const char *file, int line) {
-    char *vec;
+/* SC_VEC_INSERT puts the new element behind the last one and then moves it to its
+ * place. So the value may come from the same vector: nothing has moved when it is read. */
+static inline int _sc_vec_insert_begin(void *variable, size_t element, size_t index,
+                                       const char *file, int line) {
+    void *vec;
     memcpy(&vec, variable, sizeof vec);
-    size_t length = _sc_vec_length(vec);
-    (void)_sc_index(index, length + 1, file, line);
-    if (_sc_vec_grow(variable, vec, element, 1, file, line) != 0) return -1;
-    memcpy(&vec, variable, sizeof vec);
-    memmove(vec + (index + 1) * element, vec + index * element, (length - index) * element);
-    _sc_vec_head(vec)->f.length = length + 1;
-    return 0;
+    (void)_sc_index(index, _sc_vec_length(vec) + 1, file, line);
+    return _sc_vec_grow(variable, vec, element, 1, file, line);
+}
+static inline void _sc_vec_insert_end(void *vec, size_t element, size_t index) {
+    size_t length = ++_sc_vec_head(vec)->f.length;
+    char  *start  = (char*)vec + index * element, *end = (char*)vec + length * element;
+    char   piece[256];
+    for (size_t n; element > 0; element -= n) {
+        n = element < sizeof piece ? element : sizeof piece;
+        memcpy(piece, end - n, n);
+        memmove(start + n, start, (size_t)(end - start) - n);
+        memcpy(start, piece, n);
+    }
 }
 
 static inline void _sc_vec_remove(void *vec, size_t element, size_t index, int keep_order,
@@ -164,12 +186,13 @@ static inline void _sc_auto_vec(void *variable) { _sc_vec_free(variable, "AUTO_V
  * ====================================================================== */
 #define SC_VEC_PUSH(vec, ...) \
     _sc_vec_status(_sc_vec_grow(&(vec), (vec), sizeof *(vec), 1, __FILE__, __LINE__) == 0 \
-        ? ((vec)[_sc_vec_head(vec)->f.length++] = (__VA_ARGS__), 0) : -1)
+        ? ((vec)[_sc_vec_next(vec)] = (__VA_ARGS__), _sc_vec_added(vec)) : -1)
 
 /* Insert in front of the element at `index`. The length is allowed, too. */
 #define SC_VEC_INSERT(vec, index, ...) \
-    _sc_vec_status(_sc_vec_gap(&(vec), sizeof *(vec), (size_t)(index), __FILE__, __LINE__) == 0 \
-        ? ((vec)[index] = (__VA_ARGS__), 0) : -1)
+    _sc_vec_status(_sc_vec_insert_begin(&(vec), sizeof *(vec), (size_t)(index), __FILE__, __LINE__) == 0 \
+        ? ((vec)[_sc_vec_next(vec)] = (__VA_ARGS__), \
+           _sc_vec_insert_end((vec), sizeof *(vec), (size_t)(index)), 0) : -1)
 
 /* Add `count` elements from an array of the same type. */
 #define SC_VEC_APPEND(vec, data, count) \
@@ -198,10 +221,12 @@ static inline void _sc_auto_vec(void *variable) { _sc_vec_free(variable, "AUTO_V
 #define SC_VEC_REMOVE_SWAP(vec, index) \
     _sc_vec_remove((vec), sizeof *(vec), (size_t)(index), 0, __FILE__, __LINE__)
 
-/* SC_VEC_FOREACH(int, n, numbers) { sum += *n; } Do not add or remove inside. */
+/* SC_VEC_FOREACH(int, n, numbers) { sum += *n; } Do not add or remove inside.
+ * The outer loop runs once. `0 ? (vec) : ...` only lets the compiler check the type. */
 #define SC_VEC_FOREACH(type, item, vec) \
-    for (type *item = (vec), *_sc_end_##item = item ? item + _sc_vec_length(item) : item; \
-         item != _sc_end_##item; item++)
+    for (const void *_sc_vec_##item = (vec), *_sc_end_##item = _sc_vec_end(_sc_vec_##item, sizeof(type)); \
+         _sc_end_##item; _sc_end_##item = NULL) \
+        for (type *item = 0 ? (vec) : (type*)(uintptr_t)_sc_vec_##item; item != _sc_end_##item; item++)
 
 #define SC_VEC_FREE(vec) _sc_vec_free(&(vec), __FILE__, __LINE__)
 /* AUTO_VEC int *numbers = NULL; is freed at the end of the scope. GCC, Clang. */
@@ -211,6 +236,6 @@ SC_HEADER_END
 
 #define SC_VEC_VERSION_MAJOR 1
 #define SC_VEC_VERSION_MINOR 1
-#define SC_VEC_VERSION_PATCH 0
+#define SC_VEC_VERSION_PATCH 1
 
 #endif /* SC_VEC_H */

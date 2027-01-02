@@ -225,3 +225,16 @@ def test_change(tmp_path, rule, old, new, message):
         pytest.skip("needs a C compiler")
     before = project(tmp_path / "old", {"a.h": old}).files
     verify(rule, project(tmp_path / "new", {"a.h": new}, baseline=before, compiler=compiler), message)
+
+
+@pytest.mark.parametrize("count, message", [("2", "point: size 8 -> 12"), ("3", None)])
+def test_abi_break_with_headers_in_two_folders(tmp_path, count, message):
+    """Each version includes its own base.h, from a folder that no -I names."""
+    compiler = next((c for c in ("gcc", "clang", "cc") if shutil.which(c)), None)
+    if not compiler:
+        pytest.skip("needs a C compiler")
+    files = {"more/a.h": '#include "base.h"\n' + STRUCT.format("int n[COUNT];")}
+    before = project(tmp_path / "old", {**files, "base/base.h": f"#define COUNT {count}\n"}).files
+    after = project(tmp_path / "new", {**files, "base/base.h": "#define COUNT 3\n"}, baseline=before,
+                    compiler=compiler)
+    verify("abi-break", after, message)

@@ -5,7 +5,7 @@
  * sc_sentinel.h
  * Debug allocator that catches heap corruption and invalid frees.
  *
- * @sc_version 1.2.0
+ * @sc_version 1.2.1
  *
  * Define SC_DEBUG_SENTINEL for the whole program (every .c file) to enable it.
  * Without it these functions are plain malloc/realloc/free.
@@ -147,7 +147,9 @@ typedef struct {
     size_t              quarantine_next;
 #endif
     sc_sentinel_mode_t  mode;
-    int                 running;
+    unsigned            starts;         /* of the background checker */
+    unsigned            running;        /* the number of its start, or 0 */
+    size_t              checker;        /* its _sc_thread_self() */
     _sc_os_thread_t     thread;
 } _sc_sentinel_state_t;
 
@@ -479,14 +481,17 @@ static inline void sc_sentinel_report_leaks_at_exit(void) {
 /* ======================================================================
  * Background checker
  * ====================================================================== */
-static inline void _sc_sentinel_loop(void *unused) {
-    (void)unused;
+/* Ends as soon as it is not the newest one any more. Otherwise it could miss that it was
+ * stopped, if another thread starts a new one at once. */
+static inline void _sc_sentinel_loop(void *number) {
+    const unsigned mine = (unsigned)(uintptr_t)number;
     _sc_mutex_lock(&_sc_sentinel.lock);
-    while (_sc_sentinel.running) {
+    if (_sc_sentinel.running == mine) _sc_sentinel.checker = _sc_thread_self();
+    while (_sc_sentinel.running == mine) {
         _sc_mutex_unlock(&_sc_sentinel.lock);
         (void)sc_sentinel_check_all();
         _sc_mutex_lock(&_sc_sentinel.lock);
-        if (_sc_sentinel.running)
+        if (_sc_sentinel.running == mine)
             (void)_sc_cond_wait_ms(&_sc_sentinel.wake, &_sc_sentinel.lock,
                                    SC_SENTINEL_CHECK_INTERVAL_MS);
     }
@@ -497,8 +502,11 @@ static inline void _sc_sentinel_loop(void *unused) {
 static inline void sc_sentinel_start(void) {
     _sc_mutex_lock(&_sc_sentinel.lock);
     if (!_sc_sentinel.running) {
-        _sc_sentinel.running = 1;
-        if (_sc_thread_start(&_sc_sentinel.thread, _sc_sentinel_loop, NULL) != 0) {
+        if (++_sc_sentinel.starts == 0) _sc_sentinel.starts = 1;
+        _sc_sentinel.running = _sc_sentinel.starts;
+        _sc_sentinel.checker = 0;
+        if (_sc_thread_start(&_sc_sentinel.thread, _sc_sentinel_loop,
+                             (void*)(uintptr_t)_sc_sentinel.running) != 0) {
             _sc_sentinel.running = 0;
             fprintf(stderr, "[SC_SENTINEL] could not start the background checker\n");
         }
@@ -506,15 +514,18 @@ static inline void sc_sentinel_start(void) {
     _sc_mutex_unlock(&_sc_sentinel.lock);
 }
 
-/* Stop the background checker and wait for it. Blocks stay registered. */
+/* Stop the background checker and wait for it. Blocks stay registered. A panic handler
+ * may call this, too: then it can be the checker itself, which does not wait. */
 static inline void sc_sentinel_stop(void) {
     _sc_mutex_lock(&_sc_sentinel.lock);
-    int was_running = _sc_sentinel.running;
+    int was_running = _sc_sentinel.running != 0;
+    int is_myself   = _sc_sentinel.checker == _sc_thread_self();
     _sc_os_thread_t thread = _sc_sentinel.thread;
     _sc_sentinel.running = 0;
     _sc_cond_broadcast(&_sc_sentinel.wake);
     _sc_mutex_unlock(&_sc_sentinel.lock);
-    if (was_running) _sc_thread_join(thread);
+    if (was_running && is_myself) _sc_thread_detach(thread);
+    else if (was_running)         _sc_thread_join(thread);
 }
 
 /* ======================================================================
@@ -682,6 +693,6 @@ static inline void sc_sentinel_free(void *ptr) {
 
 #define SC_SENTINEL_VERSION_MAJOR 1
 #define SC_SENTINEL_VERSION_MINOR 2
-#define SC_SENTINEL_VERSION_PATCH 0
+#define SC_SENTINEL_VERSION_PATCH 1
 
 #endif /* SC_SENTINEL_H */

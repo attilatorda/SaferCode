@@ -159,6 +159,21 @@ TEST(memfile_seek_and_sparse_write) {
     sc_memfile_discard(&mf);
     PASS();
 }
+/* This used to read the old data after it was freed. */
+TEST(memfile_writes_its_own_data) {
+    sc_memfile_t mf;
+    sc_memfile_create(&mf);
+    ASSERT_INT(4, sc_memfile_write("abcd", 1, 4, &mf));
+    for (size_t size = 4; size < 4096; size *= 2)
+        ASSERT_INT(size, sc_memfile_write(sc_memfile_data(&mf), 1, size, &mf));
+    ASSERT_INT(4096, sc_memfile_size(&mf));
+    for (size_t i = 0; i < 4096; i++) ASSERT_INT("abcd"[i % 4], sc_memfile_data(&mf)[i]);
+    ASSERT_INT(0, sc_memfile_seek(&mf, 1, SEEK_SET));            /* onto itself */
+    ASSERT_INT(4, sc_memfile_write(sc_memfile_data(&mf), 1, 4, &mf));
+    ASSERT(memcmp(sc_memfile_data(&mf), "aabcdbcd", 8) == 0);
+    sc_memfile_discard(&mf);
+    PASS();
+}
 TEST(memfile_size_overflow) {
     char buf[8] = { 0 };
     sc_memfile_t mf;
@@ -407,6 +422,7 @@ void memfile_suite(void) {
     RUN_TEST(memfile_failed_open_never_destroys_the_file);
     RUN_TEST(memfile_directory_is_not_an_empty_file);
     RUN_TEST(memfile_seek_and_sparse_write);
+    RUN_TEST(memfile_writes_its_own_data);
     RUN_TEST(memfile_size_overflow);
     RUN_TEST(memfile_invalid_arguments);
     RUN_TEST(memfile_survives_any_failed_allocation);

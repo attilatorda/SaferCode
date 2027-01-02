@@ -5,7 +5,7 @@
  * sc_memviz.h
  * Record every allocation and look at it as a picture.
  *
- * @sc_version 2.0.0
+ * @sc_version 2.0.1
  *
  *   int main(void) {
  *       sc_memviz_start(100000);               // remember this many events
@@ -240,8 +240,10 @@ static inline void _sc_memviz_csv(FILE *f, size_t first, size_t count) {
 
 static inline void _sc_memviz_html(FILE *f, size_t first, size_t count) {
     enum { FILES = 512 };
-    const char *files[FILES];
-    size_t      file_count = 0, lost = (size_t)(_sc_memviz.total - count);
+    /* Each source file that includes a header has its own copy of the header's name.
+     * `seen` are the copies, `files` the different names. Number 0 is for the rest. */
+    const char *seen[FILES], *files[FILES];
+    size_t      number[FILES], seen_count = 0, file_count = 0, lost = (size_t)(_sc_memviz.total - count);
     (void)fputs("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
                 "<meta name=\"viewport\" content=\"width=device-width\"><title>Memory map</title>\n<style>\n", f);
     (void)fputs(
@@ -271,18 +273,24 @@ static inline void _sc_memviz_html(FILE *f, size_t first, size_t count) {
     for (size_t i = 0; i < count; i++) {
         const _sc_memviz_event_t *e = &_sc_memviz.events[(first + i) % _sc_memviz.capacity];
         size_t at = 0;
-        while (at < file_count && files[at] != e->file) at++;
-        if (at == file_count && at < FILES - 1) files[file_count++] = e->file;
+        while (at < seen_count && seen[at] != e->file) at++;
+        if (at == seen_count && at < FILES) {
+            size_t same = 0;
+            while (same < file_count && strcmp(files[same], e->file) != 0) same++;
+            if (same == file_count) files[file_count++] = e->file;
+            seen[seen_count++] = e->file;
+            number[at]         = same + 1;
+        }
         fprintf(f, "[%llu,%d,%llu,%llu,%llu,%u,%d,%llu],\n", (unsigned long long)e->time_us, e->kind,
                 (unsigned long long)e->block, (unsigned long long)e->size,
-                (unsigned long long)(uintptr_t)e->owner, (unsigned)at, e->line, (unsigned long long)e->thread);
+                (unsigned long long)(uintptr_t)e->owner, (unsigned)(at < FILES ? number[at] : 0), e->line, (unsigned long long)e->thread);
     }
-    (void)fputs("],files=[", f);
+    (void)fputs("],files=[\"more files\"", f);
     for (size_t i = 0; i < file_count; i++) {
-        _sc_memviz_js_text(f, files[i]);
         (void)fputc(',', f);
+        _sc_memviz_js_text(f, files[i]);
     }
-    (void)fputs("\"more files\"];\n", f);
+    (void)fputs("];\n", f);
     (void)fputs(
           "const NS='http://www.w3.org/2000/svg',W=960,L=72,R=12,X=W-L-R,out=document.getElementById('out'),tip=document.getElementById('tip');\n"
           "function el(p,t,a,s){const e=t==='svg'||p.namespaceURI===NS?document.createElementNS(NS,t):document.createElement(t);\n"
@@ -313,7 +321,7 @@ static inline void _sc_memviz_html(FILE *f, size_t first, size_t count) {
           "for(let t=0;t<=T;t+=s)el(g,'text',{x:x(t),y:y+16,'text-anchor':t?'middle':'start'},time(t))}\n", f);
     (void)fputs(
           "function usage(card,o){const H=150,top=18,svg=el(card,'svg',{viewBox:`0 0 ${W} ${H+top+24}`,role:'img','aria-label':'Bytes in use over time'});\n"
-          "const y=n=>top+H-n/o.peak*H,s=step(o.peak,4,2);\n"
+          "const y=n=>top+H-n/(o.peak||1)*H,s=step(o.peak,4,2);\n"
           "for(let n=0;n<=o.peak;n+=s){el(svg,'line',{x1:L,x2:W-R,y1:y(n),y2:y(n),class:'grid'});\n"
           "el(svg,'text',{x:L-8,y:y(n)+4,'text-anchor':'end'},bytes(n))}\n"
           "/* Within one pixel column, draw only what widens the range. */\n"
@@ -416,6 +424,6 @@ static inline int    sc_memviz_write_html(const char *path) { (void)path; return
 
 #define SC_MEMVIZ_VERSION_MAJOR 2
 #define SC_MEMVIZ_VERSION_MINOR 0
-#define SC_MEMVIZ_VERSION_PATCH 0
+#define SC_MEMVIZ_VERSION_PATCH 1
 
 #endif /* SC_MEMVIZ_H */

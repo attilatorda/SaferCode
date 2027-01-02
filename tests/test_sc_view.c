@@ -1,4 +1,6 @@
 #include "sc_test.h"
+#include <errno.h>
+#include <locale.h>
 #include "sc_arena.h"
 #include "sc_string_builder.h"
 #include "sc_view.h"
@@ -118,6 +120,40 @@ TEST(view_lines) {
     ASSERT(!sc_view_line(&rest, &line));
     PASS();
 }
+/* German and Hungarian write 1,5. Programs must read 1.5 from a file all the same. */
+TEST(view_numbers_in_every_language) {
+    static const char *const languages[] = { "de-DE", "de_DE.UTF-8", "hu_HU.UTF-8", "fr_FR.UTF-8" };
+    static const char *const good[] = { "1.5", "-.5", "+2.", "1.25e3", "-0.001", "0x1.8p1", "7", "1e5" };
+    static const char *const bad[]  = { ".", "1.2.3", "1.5,", "1..5", "1.5x", "-.", "1.0e999" };
+    double expected[8], d = 0;
+    for (int i = 0; i < 8; i++) ASSERT_INT(0, sc_view_to_f64(sc_view(good[i]), &expected[i]));
+    ASSERT_INT(-1, sc_view_to_f64(SC_VIEW("1,5"), &d));
+    const char *found = NULL;
+    for (int i = 0; i < 4 && !found; i++) found = setlocale(LC_NUMERIC, languages[i]);
+    if (!found) PASS();                                 /* none is installed */
+    int wrong = 0;
+    char text[140];
+    for (int i = 0; i < 8; i++) wrong += sc_view_to_f64(sc_view(good[i]), &d) != 0 || d < expected[i] || d > expected[i];
+    for (int i = 0; i < 7; i++) wrong += sc_view_to_f64(sc_view(bad[i]), &d) != -1;
+    wrong += sc_view_to_f64(SC_VIEW("1,5"), &d) != 0 || d < 1.5 || d > 1.5;      /* as strtod() does */
+    memset(text, '1', sizeof text);
+    text[1] = '.';                                      /* the longest, and one more */
+    wrong += sc_view_to_f64(sc_view_n(text, 127), &d) != 0 || d < 1.1 || d > 1.2;
+    wrong += sc_view_to_f64(sc_view_n(text, 128), &d) != -1;
+    uint32_t x = 1;
+    for (int i = 0; i < 20000; i++) {
+        x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+        int n = (int)x / 3, digits = (int)(x % 7), power = (int)(x % 30) - 15;
+        (void)snprintf(text, sizeof text, "%d.%0*de%d", n, digits + 1, (int)(x % 10), power);
+        int    rc = sc_view_to_f64(sc_view(text), &d);
+        double local = d;
+        *strchr(text, '.') = ',';
+        wrong += rc != 0 || sc_view_to_f64(sc_view(text), &d) != 0 || d < local || d > local;
+    }
+    (void)setlocale(LC_NUMERIC, "C");
+    ASSERT_INT(0, wrong);
+    PASS();
+}
 TEST(view_numbers) {
     uint64_t u = 7; int64_t i = 7; double d = 7;
     ASSERT_INT(0, sc_view_to_u64(SC_VIEW("18446744073709551615"), &u));
@@ -141,6 +177,14 @@ TEST(view_numbers) {
     ASSERT_INT(-1, sc_view_to_f64(SC_VIEW("2.5x"), &d));
     ASSERT_INT(-1, sc_view_to_f64(SC_VIEW(" 1"), &d));
     ASSERT_INT(-1, sc_view_to_f64(SC_VIEW(""), &d));
+    /* Too large is an error, too small is 0. */
+    d = 7;
+    errno = 42;
+    ASSERT_INT(-1, sc_view_to_f64(SC_VIEW("1e999"), &d)); ASSERT_INT(-1, sc_view_to_f64(SC_VIEW("-1e999"), &d));
+    ASSERT(d > 6.9 && d < 7.1);
+    ASSERT_INT(0, sc_view_to_f64(SC_VIEW("1e-999"), &d)); ASSERT(d >= 0 && d < 1e-300);
+    ASSERT_INT(0, sc_view_to_f64(SC_VIEW("inf"), &d)); ASSERT(d > 1e308);
+    ASSERT_INT(42, errno);
     /* The digit after the view must not be read. */
     ASSERT_INT(0, sc_view_to_f64(sc_view_slice(SC_VIEW("1234"), 0, 2), &d)); ASSERT(d > 11.9 && d < 12.1);
     PASS();
@@ -191,6 +235,7 @@ void view_suite(void) {
     RUN_TEST(view_splitting);
     RUN_TEST(view_lines);
     RUN_TEST(view_numbers);
+    RUN_TEST(view_numbers_in_every_language);
     RUN_TEST(view_new_strings);
     RUN_TEST(view_results_follow_the_scope);
 }

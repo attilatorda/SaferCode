@@ -106,6 +106,7 @@ TEST(reftracker_threads) {
     _sc_os_thread_t t[6];
     ASSERT_INT(0, sc_reftracker_init(&shared));
     for (int i = 0; i < 6; i++) ASSERT_INT(0, _sc_thread_start(&t[i], add_and_remove, NULL));
+    for (int i = 0; i < 3; i++) sc_reftracker_dump(&shared);
     for (int i = 0; i < 6; i++) _sc_thread_join(t[i]);
     ASSERT_INT(0, shared.count);
     sc_reftracker_free(&shared);

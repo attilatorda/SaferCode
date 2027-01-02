@@ -218,6 +218,33 @@ static int mailbox_letter(void *self, const sc_msg_t *msg) {
 typedef struct { SC_EXTENDS(sc_obj); } mailbox;
 SC_CLASS(mailbox, sc_obj, .messages = SC_MESSAGES(SC_MSG_HANDLER(letter, mailbox_letter)));
 
+/* SSE instructions crash if the data of a message is not aligned. */
+typedef struct { _Alignas(SC_TEST_ALIGNMENT) float number[4]; } vector_t;
+SC_MSG_DEFINE(shift, vector_t);
+static int wrong_address;
+static int mover_shift(void *self, const sc_msg_t *msg) {
+    (void)self;
+    wrong_address += (uintptr_t)msg->data % SC_TEST_ALIGNMENT != 0;
+    return 0;
+}
+typedef struct { SC_EXTENDS(sc_obj); } mover;
+SC_CLASS(mover, sc_obj, .messages = SC_MESSAGES(SC_MSG_HANDLER(shift, mover_shift)));
+TEST(msg_data_is_aligned) {
+    mover   *m = SC_OBJ_NEW(mover);
+    vector_t v = { { 1, 2, 3, 4 } };
+    ASSERT(m);
+    ASSERT_INT(0, sc_msg_queue_init(&mail, 3));
+    for (int i = 0; i < 3; i++) ASSERT_INT(0, SC_MSG_POST(&mail, m, shift, &v));
+    ASSERT_INT(3, sc_msg_dispatch(&mail));
+    ASSERT_INT(0, SC_MSG_POST(&mail, m, shift, &v));
+    sc_msg_queue_close(&mail);
+    sc_msg_run(&mail);
+    ASSERT_INT(0, wrong_address);
+    sc_msg_queue_destroy(&mail);
+    sc_rc_release(m);
+    PASS();
+}
+
 TEST(msg_queue) {
     events[0] = '\0';
     animal  *a = SC_OBJ_NEW(animal);
@@ -337,6 +364,35 @@ TEST(comp_add_get_remove) {
     ASSERT_STR("+animal ... +dog -dog -animal tag ", events);   /* components last */
     PASS();
 }
+static dog *dying;
+static int  refused;
+static c1   late1; static c2 late2;
+static void tag_wants_more(void *unused) {
+    (void)unused;
+    refused += SC_ADD_COMPONENT(dying, c1, &late1) == -1;
+    refused += SC_ADD_COMPONENT(dying, c2, &late2) == -1;
+}
+typedef struct { int n; } greedy;
+SC_COMPONENT(greedy, tag_wants_more);
+/* The table of the components must not move while they are destroyed. */
+TEST(comp_nothing_is_added_while_they_are_destroyed) {
+    borrowed b = { 1 };
+    greedy   g = { 1 };
+    collars_freed = refused = 0;
+    dying = SC_OBJ_NEW(dog);
+    collar *c = NEW(collar);
+    tag    *t = NEW(tag);
+    ASSERT(dying && c && t);
+    strcpy(t->text, "tag");
+    ASSERT_INT(0, SC_ADD_COMPONENT(dying, collar, c));
+    ASSERT_INT(0, SC_ADD_COMPONENT(dying, tag, t));
+    ASSERT_INT(0, SC_ADD_COMPONENT(dying, borrowed, &b));
+    ASSERT_INT(0, SC_ADD_COMPONENT(dying, greedy, &g));          /* now the table is full */
+    sc_rc_release(dying);
+    ASSERT_INT(2, refused);
+    ASSERT_INT(1, collars_freed);
+    PASS();
+}
 TEST(comp_memory) {
     borrowed b = { 1 };
     stone *s = SC_OBJ_NEW(stone);
@@ -373,8 +429,10 @@ void obj_suite(void) {
     RUN_TEST(obj_finds_wrong_pointers);
     RUN_TEST(obj_in_an_arena);
     RUN_TEST(msg_send);
+    RUN_TEST(msg_data_is_aligned);
     RUN_TEST(msg_queue);
     RUN_TEST(msg_queue_between_threads);
     RUN_TEST(comp_add_get_remove);
+    RUN_TEST(comp_nothing_is_added_while_they_are_destroyed);
     RUN_TEST(comp_memory);
 }

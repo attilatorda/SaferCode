@@ -26,7 +26,7 @@ To let existing functions allocate from it, use
 |---|---|---|
 | `sc_arena_init(&a, capacity)` | heap | adds a block |
 | `sc_arena_init_fixed(&a, buffer, size)` | your buffer | returns `NULL` |
-| `sc_arena_init_hybrid(&a, buffer, size)` | your buffer first | continues on the heap |
+| `sc_arena_init_hybrid(&a, buffer, size)` | your buffer first, if it is not `NULL` | continues on the heap |
 
 A growing arena never moves what it has handed out, so pointers into it stay valid
 until you reset or destroy it.
