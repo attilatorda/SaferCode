@@ -119,7 +119,7 @@ endif()
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_FOUND AND NOT Python3_VERSION VERSION_LESS 3.9)
     add_test(NAME checker COMMAND Python3::Interpreter tools/sc_checker/sc_check.py --disable raw-alloc
-        include companion examples tutorials tests compare benchmarks
+        include companion examples tutorials programs tests compare benchmarks
         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 endif()
 

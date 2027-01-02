@@ -42,3 +42,8 @@ C on top of `malloc`, `calloc`, `realloc` and `free`, with no dependencies.
 The [tutorials](https://github.com/attilatorda/SaferCode/tree/main/tutorials)
 build small programs step by step: a config reader, an expression evaluator and
 an HTTP request parser.
+
+The [programs](https://github.com/attilatorda/SaferCode/tree/main/programs) are 14 small
+tools that use many features at once: an e-mail parser, a JSON checker, a database in one
+file, a Markdown converter, a smart home and more. Each one has unit tests and a page that
+shows how it works.

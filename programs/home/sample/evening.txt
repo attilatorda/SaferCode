@@ -1,0 +1,13 @@
+# A winter evening
+lamp kitchen 60
+heater bath 1500
+on kitchen
+dim kitchen 50
+warm bath 22
+on bath
+warm kitchen 22
+timer bath 30
+wait 20
+show
+wait 20
+show

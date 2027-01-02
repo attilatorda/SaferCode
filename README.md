@@ -154,6 +154,8 @@ CMake target does it in Debug builds.
 - [Tutorials](tutorials): arenas, clean-up, finding memory errors, a config reader,
   an expression evaluator and an HTTP parser
 - [Examples](examples): one small program for each feature
+- [Programs](programs): 14 small tools with unit tests, such as an e-mail parser, a JSON
+  checker, a database in one file, and statistics with threads
 - [Changelog](CHANGELOG.md)
 
 ## Build and test

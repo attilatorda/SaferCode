@@ -4,6 +4,16 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Programs:** [14 small tools](https://github.com/attilatorda/SaferCode/tree/main/programs)
+  that show how the features work together: an e-mail parser, a JSON checker, a to-do list, a
+  word counter, a bill splitter, statistics of a web server, a key-value database, a reader for
+  the size of pictures, a mail merge, a diff, a smart home, a maze solver, a Markdown converter
+  and a file compressor. Each one has unit tests, which also let memory run out at every
+  place, and a page with real output that shows how it works.
+
 ## [2.0.1] - 2027-01-02
 
 New tests for how the features work together, and corrections of what they and a review of

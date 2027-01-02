@@ -1,0 +1,30 @@
+From: =?utf-8?Q?Zo=C3=AB_Keller?= <zoe@example.org>
+To: "Lovelace, Ada" <ada@example.org>, bob@example.org (Bob)
+Cc: Friends: =?iso-8859-1?Q?Jos=E9?= <jose@example.org>;
+Date: Sat, 2 Jan 2027 10:15:00 +0100
+Subject: =?utf-8?B?RGlubmVyIGF0IHRoZSBjYWbDqQ==?= on
+ Friday
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="next part"
+
+This is a message in MIME format.
+
+--next part
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Hi all,
+
+the new caf=C3=A9 opens on Friday at seven. I have reserved a table, and =
+the menu is attached.
+
+Zo=C3=AB
+
+--next part
+Content-Type: text/csv; charset=utf-8
+Content-Disposition: attachment; filename="menu.csv"
+Content-Transfer-Encoding: base64
+
+ZGlzaCxwcmljZQpTb3VwLDQuNTAKUGl6emEsOS4wMApDYWtlLDMuODAK
+
+--next part--
