@@ -57,6 +57,19 @@ Yes, as long as each pointer goes back to where it came from: `malloc` with `fre
 
 - It does not make C memory-safe. You can still index past an array or use a
   pointer too long. Use AddressSanitizer in your tests.
+- Nothing finds every mistake inside an arena or a pool. To AddressSanitizer, the sentinel and
+  guard pages, an arena is one large block. They do not see that you use memory after
+  `sc_arena_reset` or `sc_pool_free`, or write from one object into the next. While you hunt
+  such a bug, put `SC_WITH_HEAP()` around code that uses `ALLOC`.
+- The sentinel is for development. Without guard pages it finds neither reads outside a block
+  nor the use of freed memory. See [Finding memory errors](Finding-Memory-Errors).
+- `sc_checker` does not know types and does not see everything. Use it together with the
+  warnings of your compiler. See [Checker](Checker).
+- A reference tracker clears the pointers that you registered, not copies of them.
+- It cannot tell whether your program is right: that threads share data in a correct way, that
+  several changes belong together, or that your files make sense after a crash. `sc_file_save`
+  replaces one file completely or not at all. What belongs in it, and in which order several
+  files are written, is up to you.
 - It has no ordered map and no linked list.
 
 ## Will updates break my code?

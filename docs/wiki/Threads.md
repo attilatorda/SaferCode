@@ -48,15 +48,24 @@ These mistakes stop the program with a message, also in release builds:
 - waiting for a condition without holding its mutex
 - destroying a mutex that is locked
 
-Write `SC_CHECK(sc_mutex_held(&lock), "needs the lock")` in functions that rely on
-their caller to have it.
+Write `SC_ASSERT(sc_mutex_held(&lock), "needs the lock")` in functions that rely on
+their caller to have it, or `SC_CHECK` if release builds should check it too.
 
 | | |
 |---|---|
 | One number | `sc_atomic_t` with `sc_atomic_get`, `_set`, `_add` and `_swap_if`: no lock needed |
 | Wait for a change | `sc_cond_t` with `sc_cond_wait`, `_wait_ms`, `_signal` and `_broadcast`, always in a `while` loop |
 | Set up something once | `sc_once_t once = SC_ONCE_INIT;` and `sc_once(&once, function)` |
-| Other | `sc_thread_detach`, `sc_thread_yield`, `sc_sleep_ms`, `sc_clock_ms`, `sc_cpu_count` |
+| How many threads make sense | `sc_cpu_count()`: the cores that the program may use, also in a container |
+| Other | `sc_thread_detach`, `sc_thread_yield`, `sc_sleep_ms`, `sc_clock_ms` |
+
+### Threads of a library
+
+On Linux and macOS, a signal such as Ctrl+C can arrive in any thread. If a library starts
+threads, the program's signal handler may run in one of them, and a `read` in the main thread is
+not interrupted as the program expects. `sc_thread_start_no_signals` starts a thread that never
+gets signals that are meant for the program. Everything else is the same as with
+`sc_thread_start`. The threads of `sc_log.h` and of the sentinel are started like this too.
 
 ### Waiting strategies
 

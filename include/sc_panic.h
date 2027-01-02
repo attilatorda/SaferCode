@@ -5,7 +5,7 @@
  * sc_panic.h
  * Configurable fatal error handler for SaferCode.
  *
- * @sc_version 1.0.0
+ * @sc_version 2.1.0
  *
  * SaferCode calls SC_PANIC() when it cannot continue safely: corrupted guard
  * bytes, an invalid free, or a failed SAFE_NEW. By default that prints the
@@ -110,14 +110,40 @@ static inline void sc_panicf(const char *fmt, ...) {
 #define SC_CHECK(cond, what) \
     ((cond) ? (void)0 : _sc_check_failed((what), #cond, __FILE__, __LINE__))
 
+/* The same, but only while you are developing: with NDEBUG, as in release builds,
+ * it costs nothing and cond is not evaluated. For mistakes in the program itself,
+ * in places where a check would be too slow for a release:
+ *
+ *   static inline int get(const list_t *l, size_t i) {
+ *       SC_ASSERT(i < l->count, "index out of bounds");
+ *       return l->items[i];
+ *   }
+ *
+ * The compiler still reads cond, so a wrong name in it is always an error. cond
+ * must not change anything. Define SC_ASSERT_ENABLED as 1 or 0 to decide without
+ * NDEBUG, for example to test a release build with its assertions. */
+#ifndef SC_ASSERT_ENABLED
+#  ifdef NDEBUG
+#    define SC_ASSERT_ENABLED 0
+#  else
+#    define SC_ASSERT_ENABLED 1
+#  endif
+#endif
+#if SC_ASSERT_ENABLED || !SC_COMPILER_MSVC
+#  define SC_ASSERT(cond, what) \
+    ((!(SC_ASSERT_ENABLED) || (cond)) ? (void)0 : _sc_check_failed((what), #cond, __FILE__, __LINE__))
+#else   /* MSVC would warn about a variable that only an assertion uses */
+#  define SC_ASSERT(cond, what) ((void)sizeof((cond) ? (what) : ""))
+#endif
+
 static inline _Noreturn void _sc_check_failed(const char *what, const char *cond,
                                               const char *file, int line) {
     sc_panicf("%s (%s) at %s:%d", what ? what : "check failed", cond, file, line);
     abort();
 }
 
-#define SC_PANIC_VERSION_MAJOR 1
-#define SC_PANIC_VERSION_MINOR 0
+#define SC_PANIC_VERSION_MAJOR 2
+#define SC_PANIC_VERSION_MINOR 1
 #define SC_PANIC_VERSION_PATCH 0
 
 #endif /* SC_PANIC_H */

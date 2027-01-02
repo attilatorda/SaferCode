@@ -551,7 +551,7 @@ CLAIM(log, "`fprintf(stderr, ...)`. Levels, time, rotation and network are up to
 #include <assert.h>
 static void check_it(void *ok) { SC_CHECK(*(int*)ok, "the input was checked"); }
 CLAIM(panic, "`assert` disappears with `NDEBUG`, which most release builds set.",
-             "`SC_CHECK` stays. Your own handler decides what happens, for example to write a log first.") {
+             "`SC_CHECK` stays, `SC_ASSERT` disappears: you choose. Your own handler decides what happens, for example to write a log first.") {
     int ok = 0;
     assert(ok);                                         /* does nothing */
     SHOW(stops(check_it, &ok, "the input was checked"));

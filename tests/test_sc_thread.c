@@ -1,6 +1,10 @@
 #include "sc_test.h"
+#include "sc_access.h"
 #include "sc_ringbuf.h"
 #include "sc_thread.h"
+#ifndef _WIN32
+#  include <signal.h>
+#endif
 
 enum { THREADS = 4, ROUNDS = 20000 };
 
@@ -33,6 +37,96 @@ TEST(thread_detached_runs_on) {
     ASSERT_INT(1, sc_atomic_get(&detached_done));
     PASS();
 }
+
+#ifdef _WIN32
+TEST(thread_without_signals) {
+    sc_thread_t t;
+    int in = 7, out = 0;
+    ASSERT_INT(0, sc_thread_start_no_signals(&t, returns_its_argument, &in));
+    ASSERT_INT(0, sc_thread_join(&t, &out));
+    ASSERT_INT(7, out);
+    PASS();
+}
+#else
+static int blocked(int sig) {
+    sigset_t now;
+    return pthread_sigmask(SIG_BLOCK, NULL, &now) == 0 && sigismember(&now, sig) == 1;
+}
+/* 1: Ctrl+C. 2, 4: signals of other programs. 8, 16, 32: what the thread causes itself. */
+static int blocked_signals(void *arg) {
+    (void)arg;
+    return blocked(SIGINT) + 2 * blocked(SIGTERM) + 4 * blocked(SIGUSR1) +
+           8 * blocked(SIGSEGV) + 16 * blocked(SIGFPE) + 32 * blocked(SIGABRT);
+}
+static void store_blocked_signals(void *arg) { *(int*)arg = blocked_signals(NULL); }
+TEST(thread_without_signals) {
+    sc_thread_t t;
+    int normal = -1, quiet = -1, internal = -1;
+    ASSERT_INT(0, sc_thread_start(&t, blocked_signals, NULL));
+    ASSERT_INT(0, sc_thread_join(&t, &normal));
+    ASSERT_INT(0, normal);
+    ASSERT_INT(0, sc_thread_start_no_signals(&t, blocked_signals, NULL));
+    ASSERT_INT(0, sc_thread_join(&t, &quiet));
+    ASSERT_INT(7, quiet);
+    _sc_os_thread_t os;                    /* how the log and the sentinel start theirs */
+    ASSERT_INT(0, _sc_thread_start(&os, store_blocked_signals, &internal));
+    _sc_thread_join(os);
+    ASSERT_INT(7, internal);
+    ASSERT_INT(0, blocked_signals(NULL));                  /* this thread is as before */
+
+    /* What this thread blocks stays blocked, here and there. */
+    sigset_t one, before;
+    sigemptyset(&one);
+    sigaddset(&one, SIGUSR1);
+    ASSERT_INT(0, pthread_sigmask(SIG_BLOCK, &one, &before));
+    int rc = sc_thread_start_no_signals(&t, blocked_signals, NULL), here = blocked_signals(NULL);
+    (void)pthread_sigmask(SIG_SETMASK, &before, NULL);
+    ASSERT_INT(0, rc);
+    ASSERT_INT(0, sc_thread_join(&t, &quiet));
+    ASSERT_INT(7, quiet);
+    ASSERT_INT(4, here);
+    sc_test_fail_alloc(0);
+    ASSERT_INT(-1, sc_thread_start_no_signals(&t, blocked_signals, NULL));
+    PASS();
+}
+#endif
+
+/* With one core taken from the thread or the process, the number has to follow. */
+#if defined(_WIN32)
+TEST(thread_cpu_count_is_what_may_be_used) {
+    DWORD_PTR mine = 0, all = 0;
+    ASSERT(GetProcessAffinityMask(GetCurrentProcess(), &mine, &all) && mine != 0);
+    unsigned before = sc_cpu_count(), one = 0;
+    if (SetProcessAffinityMask(GetCurrentProcess(), mine & (~mine + 1))) {
+        one = sc_cpu_count();
+        ASSERT(SetProcessAffinityMask(GetCurrentProcess(), mine));
+        ASSERT_INT(1, one);
+    }
+    ASSERT_INT(before, sc_cpu_count());
+    PASS();
+}
+#elif defined(_SC_LINUX_SYSCALL)
+static int count_with_one_cpu(void *arg) {
+    unsigned long mask[1024 / sizeof(unsigned long)] = { 0 };
+    (void)arg;
+    if (syscall(SYS_sched_getaffinity, 0, sizeof mask, mask) <= 0) return -1;
+    for (size_t i = 0, found = 0; i < SC_COUNT(mask); i++) {
+        mask[i] = found ? 0 : mask[i] & (~mask[i] + 1);
+        found |= mask[i] != 0;
+    }
+    return syscall(SYS_sched_setaffinity, 0, sizeof mask, mask) == 0 ? (int)sc_cpu_count() : -1;
+}
+TEST(thread_cpu_count_is_what_may_be_used) {
+    sc_thread_t t;
+    int one = 0;
+    unsigned before = sc_cpu_count();
+    ASSERT_INT(0, sc_thread_start(&t, count_with_one_cpu, NULL));
+    ASSERT_INT(0, sc_thread_join(&t, &one));
+    ASSERT_INT(1, one);
+    ASSERT_INT(before, sc_cpu_count());                    /* only that thread was limited */
+    PASS();
+}
+#endif
 
 static size_t ids[2];
 static sc_thread_t self_joiner;
@@ -204,6 +298,10 @@ void thread_suite(void);
 void thread_suite(void) {
     RUN_TEST(thread_returns_a_value);
     RUN_TEST(thread_detached_runs_on);
+    RUN_TEST(thread_without_signals);
+#if defined(_WIN32) || defined(_SC_LINUX_SYSCALL)
+    RUN_TEST(thread_cpu_count_is_what_may_be_used);
+#endif
     RUN_TEST(thread_ids_and_joining_oneself);
     RUN_TEST(thread_mutex_with_every_backoff);
     RUN_TEST(thread_mutex_finds_mistakes);

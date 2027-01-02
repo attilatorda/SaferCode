@@ -297,6 +297,22 @@ TEST(alloc_wrong_free_panics) {
     ASSERT_INT(4, sc_test_panics());
     PASS();
 }
+/* It used to be missed at one of 65536 addresses. */
+TEST(alloc_finds_a_double_free_at_every_address) {
+    enum { BLOCKS = 200000 };
+    sc_arena_t a;
+    ASSERT_INT(0, sc_arena_init(&a, BLOCKS * 32));
+    sc_test_catch_panics();
+    for (int i = 0; i < BLOCKS; i++) {
+        void *p = SC_ALLOC_FROM(&a.allocator, 0);
+        ASSERT(p != NULL && SC_ALLOC_FROM(&a.allocator, 0) != NULL);
+        FREE(p);
+        FREE(p);
+        ASSERT_INT(i + 1, sc_test_panics());
+    }
+    sc_arena_destroy(&a);
+    PASS();
+}
 TEST(alloc_heap_double_free_ends_the_program) {
     char out[2048];
     ASSERT(sc_test_run_child("context_double_free", out, sizeof out) != 0);
@@ -430,6 +446,7 @@ void alloc_suite(void) {
     RUN_TEST(alloc_out_of_memory);
     RUN_TEST(alloc_memory_is_aligned);
     RUN_TEST(alloc_wrong_free_panics);
+    RUN_TEST(alloc_finds_a_double_free_at_every_address);
     RUN_TEST(alloc_heap_double_free_ends_the_program);
     RUN_TEST(alloc_scopes_belong_to_one_thread);
     RUN_TEST(alloc_strings_follow_the_scope);

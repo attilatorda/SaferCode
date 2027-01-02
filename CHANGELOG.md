@@ -13,6 +13,19 @@ All notable changes to SaferCode are listed here. The format follows
   the size of pictures, a mail merge, a diff, a smart home, a maze solver, a Markdown converter
   and a file compressor. Each one has unit tests, which also let memory run out at every
   place, and a page with real output that shows how it works.
+- `SC_ASSERT(condition, message)`: like `SC_CHECK`, but only while you develop. With `NDEBUG` it
+  leaves no code behind, and the condition is not evaluated. `SC_ASSERT_ENABLED` decides without
+  `NDEBUG`. [When to use which](https://github.com/attilatorda/SaferCode/wiki/Finding-Memory-Errors#assertions)
+- `sc_thread_start_no_signals`: starts a thread that does not get the signals of the program, such
+  as Ctrl+C. For libraries that start threads of their own.
+
+### Fixed
+- The second `FREE` of a block was not noticed if the block was at one of about 65,536 addresses
+  and its memory could still be read, for example in an arena.
+- `sc_cpu_count` counted all cores of the computer. Now it counts those that the program may use,
+  which can be fewer, for example in a container or with `taskset`.
+- On Linux and macOS, the program's signal handlers could run in the background threads of
+  `sc_log.h` and of the sentinel.
 
 ## [2.0.1] - 2027-01-02
 

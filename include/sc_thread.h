@@ -5,7 +5,7 @@
  * sc_thread.h
  * Threads, locks and atomic counters for Windows, Linux and macOS.
  *
- * @sc_version 1.2.0
+ * @sc_version 2.1.0
  *
  *   static sc_mutex_t lock = SC_MUTEX_INIT;
  *   static int        total;
@@ -47,6 +47,10 @@
 #else
 #  include <sched.h>
 #  include <unistd.h>
+#  if defined(__linux__) && (defined(_DEFAULT_SOURCE) || defined(_GNU_SOURCE) || defined(_BSD_SOURCE))
+#    include <sys/syscall.h>
+#    define _SC_LINUX_SYSCALL
+#  endif
 #endif
 
 /* ======================================================================
@@ -75,9 +79,8 @@ static void *_sc_user_thread_entry(void *p) {
 }
 #endif
 
-/* Run fn(arg) in a new thread. 0 on success, -1 on failure. Call
- * sc_thread_join() or sc_thread_detach() later. */
-static inline int sc_thread_start(sc_thread_t *t, sc_thread_fn_t fn, void *arg) {
+static inline int _sc_user_thread_start(sc_thread_t *t, sc_thread_fn_t fn, void *arg, int signals) {
+    (void)signals;
     t->joinable = 0;
     _sc_user_thread_t *s = (_sc_user_thread_t*)SC_RAW_MALLOC(sizeof *s);
     if (!s) return -1;
@@ -87,11 +90,26 @@ static inline int sc_thread_start(sc_thread_t *t, sc_thread_fn_t fn, void *arg) 
     t->os = (HANDLE)_beginthreadex(NULL, 0, _sc_user_thread_entry, s, 0, NULL);
     t->joinable = t->os != NULL;
 #else
-    t->joinable = pthread_create(&t->os, NULL, _sc_user_thread_entry, s) == 0;
+    t->joinable = (signals ? pthread_create(&t->os, NULL, _sc_user_thread_entry, s)
+                           : _sc_pthread_create_no_signals(&t->os, _sc_user_thread_entry, s)) == 0;
 #endif
     if (t->joinable) return 0;
     SC_RAW_FREE(s);
     return -1;
+}
+
+/* Run fn(arg) in a new thread. 0 on success, -1 on failure. Call
+ * sc_thread_join() or sc_thread_detach() later. */
+static inline int sc_thread_start(sc_thread_t *t, sc_thread_fn_t fn, void *arg) {
+    return _sc_user_thread_start(t, fn, arg, 1);
+}
+
+/* The same for a library that starts threads of its own: signals that are sent to
+ * the program, such as Ctrl+C, never arrive in this thread. Otherwise the system
+ * may choose it to run the program's signal handler. Signals that the thread causes
+ * itself, such as SIGSEGV, still arrive. No difference on Windows. */
+static inline int sc_thread_start_no_signals(sc_thread_t *t, sc_thread_fn_t fn, void *arg) {
+    return _sc_user_thread_start(t, fn, arg, 0);
 }
 
 /* Wait for the thread to end. *result, if not NULL, gets what it returned. -1
@@ -143,13 +161,29 @@ static inline void sc_sleep_ms(unsigned ms) { _sc_sleep_ms(ms); }
  * takes. Not affected by changes of the system time. */
 static inline uint64_t sc_clock_ms(void) { return _sc_clock_ms(); }
 
-/* How many threads can run at the same time. At least 1. */
+/* How many threads can run at the same time: the processor cores that this thread
+ * may use. That can be fewer than the computer has, for example in a container or
+ * with `taskset`. A limit on computing time is not included. At least 1. */
 static inline unsigned sc_cpu_count(void) {
 #ifdef _WIN32
     SYSTEM_INFO info;
+    DWORD_PTR   mine = 0, all = 0;
+    unsigned    count = 0;
+    if (GetProcessAffinityMask(GetCurrentProcess(), &mine, &all))
+        for (; mine; mine &= mine - 1) count++;
+    if (count) return count;
     GetSystemInfo(&info);
     return info.dwNumberOfProcessors ? (unsigned)info.dwNumberOfProcessors : 1u;
 #else
+#  ifdef _SC_LINUX_SYSCALL
+    /* sched_getaffinity() would need _GNU_SOURCE. */
+    unsigned long mine[1024 / sizeof(unsigned long)] = { 0 };
+    unsigned      count = 0;
+    if (syscall(SYS_sched_getaffinity, 0, sizeof mine, mine) > 0)
+        for (size_t i = 0; i < sizeof mine / sizeof *mine; i++)
+            for (unsigned long m = mine[i]; m; m &= m - 1) count++;
+    if (count) return count;
+#  endif
     long n = sysconf(_SC_NPROCESSORS_ONLN);
     return n > 0 ? (unsigned)n : 1u;
 #endif
@@ -358,8 +392,8 @@ static inline void sc_once(sc_once_t *once, void (*fn)(void)) {
     _sc_mutex_unlock(&once->lock);
 }
 
-#define SC_THREAD_VERSION_MAJOR 1
-#define SC_THREAD_VERSION_MINOR 2
+#define SC_THREAD_VERSION_MAJOR 2
+#define SC_THREAD_VERSION_MINOR 1
 #define SC_THREAD_VERSION_PATCH 0
 
 #endif /* SC_THREAD_H */

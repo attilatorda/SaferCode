@@ -5,7 +5,7 @@
  * sc_sync.h
  * Mutex, condition variable and thread start/join over Win32 and pthreads.
  *
- * @sc_version 2.0.1
+ * @sc_version 2.1.0
  *
  * Internal building block of the other headers. Use sc_thread.h in programs.
  * Mutexes and condition variables can be initialised statically, so they are
@@ -32,6 +32,7 @@
 #  include <windows.h>
 #else
 #  include <pthread.h>
+#  include <signal.h>
 #  include <time.h>
 #  include <errno.h>
 #endif
@@ -115,7 +116,29 @@ static void *_sc_thread_entry(void *p) {
 }
 #endif
 
-/* 0 on success, -1 on failure. */
+#ifndef _WIN32
+/* Start a thread that leaves signals such as Ctrl+C to the other threads. It gets
+ * the signal mask of this one, so there is no moment without it. Not blocked are
+ * signals that a thread causes itself, and the one that profilers use. */
+static inline int _sc_pthread_create_no_signals(pthread_t *t, void *(*fn)(void*), void *arg) {
+    static const int own[] = {
+        SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGTRAP, SIGABRT, SIGSYS,
+#ifdef SIGPROF
+        SIGPROF,
+#endif
+    };
+    sigset_t others, before;
+    (void)sigfillset(&others);
+    for (size_t i = 0; i < sizeof own / sizeof *own; i++) (void)sigdelset(&others, own[i]);
+    int rc = pthread_sigmask(SIG_BLOCK, &others, &before);
+    if (rc != 0) return rc;
+    rc = pthread_create(t, NULL, fn, arg);
+    (void)pthread_sigmask(SIG_SETMASK, &before, NULL);
+    return rc;
+}
+#endif
+
+/* For the threads of this library. 0 on success, -1 on failure. */
 static inline int _sc_thread_start(_sc_os_thread_t *t, _sc_thread_fn fn, void *arg) {
     _sc_thread_start_t *s = (_sc_thread_start_t*)SC_RAW_MALLOC(sizeof *s);
     if (!s) return -1;
@@ -125,7 +148,7 @@ static inline int _sc_thread_start(_sc_os_thread_t *t, _sc_thread_fn fn, void *a
     *t = CreateThread(NULL, 0, _sc_thread_entry, s, 0, NULL);
     if (*t) return 0;
 #else
-    if (pthread_create(t, NULL, _sc_thread_entry, s) == 0) return 0;
+    if (_sc_pthread_create_no_signals(t, _sc_thread_entry, s) == 0) return 0;
 #endif
     SC_RAW_FREE(s);
     return -1;
@@ -184,7 +207,7 @@ static inline size_t _sc_thread_self(void) {
 }
 
 #define SC_SYNC_VERSION_MAJOR 2
-#define SC_SYNC_VERSION_MINOR 0
-#define SC_SYNC_VERSION_PATCH 1
+#define SC_SYNC_VERSION_MINOR 1
+#define SC_SYNC_VERSION_PATCH 0
 
 #endif /* SC_SYNC_H */

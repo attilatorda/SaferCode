@@ -39,6 +39,10 @@ leave them in.
 use of memory after it was freed. There are two ways to find those: guard pages, or
 the compiler's AddressSanitizer. Both work together with the sentinel.
 
+None of them looks inside an arena or a pool, which is a single block for them. Using an object
+after `sc_arena_reset` or `sc_pool_free` is not noticed. To look for such a bug, put
+`SC_WITH_HEAP()` around the code that uses `ALLOC`: then every object is a block of its own.
+
 ## Guard pages
 
 Define `SC_SENTINEL_GUARD_PAGES` as well. Every block then gets memory pages of its
@@ -113,8 +117,46 @@ static void on_panic(const char *message) {
 void install(void) { sc_set_panic_handler(on_panic); }
 ```
 
-`SC_PANIC(message)` and `SC_CHECK(condition, message)` do the same for your own
-code. `SC_CHECK` is an `assert` that stays active in release builds.
+`SC_PANIC(message)` does the same for your own code.
+
+## Assertions
+
+```c
+#include "sc_panic.h"
+
+typedef struct { size_t count; int *items; } list_t;
+
+/* Called millions of times: checked while you develop, free of charge in a release. */
+static inline int list_get(const list_t *l, size_t i) {
+    SC_ASSERT(i < l->count, "index out of bounds");
+    return l->items[i];
+}
+
+/* A wrong number here would destroy data: always checked. */
+void list_cut(list_t *l, size_t count) {
+    SC_CHECK(count <= l->count, "a list cannot be cut to a larger size");
+    l->count = count;
+}
+```
+
+If the condition is false, both panic with the message, the condition, the file and the line.
+Which one is right depends on who can cause the problem, and on what happens then:
+
+| | Use | In a release build |
+|---|---|---|
+| Only a mistake in the program itself can cause it, and the place is too slow with a check | `SC_ASSERT` | gone |
+| Only a mistake or damaged memory can cause it, and going on would lose data or write to the wrong place | `SC_CHECK` | stays |
+| Anything else can cause it: a user, a file, the network, a full disk, no more memory | neither: return an error | |
+
+`SC_ASSERT` follows `NDEBUG`, like C's own `assert`. To decide yourself, define
+`SC_ASSERT_ENABLED` as `1` or `0` before the first SaferCode header, or for the whole program
+with `-DSC_ASSERT_ENABLED=1`. That is how you test a release build with its assertions.
+
+Without assertions, the machine code is the same as if the line was not there, and the
+condition is not evaluated. So it must not change anything: `SC_ASSERT(next(&it), "...")` would
+skip an element only in debug builds. Unlike with `assert`, the compiler still reads the
+condition. If you rename a variable, you see the error in every build, and a variable that only
+an assertion uses causes no warning.
 
 ## Pointers to objects that go away
 

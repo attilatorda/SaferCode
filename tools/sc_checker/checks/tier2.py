@@ -23,7 +23,7 @@ DEREFERENCES = frozenset(
 STDIO = frozenset(
     "fread fwrite fgets fputs fprintf vfprintf fputc fgetc putc getc fscanf fseek ftell rewind feof ferror "
     "clearerr fflush setvbuf fileno _fileno".split())
-TESTS = re.compile(r"assert|(SC_)?CHECK\w*|ASSERT\w*|EXPECT\w*|REQUIRE\w*")
+TESTS = re.compile(r"assert|(SC_)?(CHECK|ASSERT)\w*|EXPECT\w*|REQUIRE\w*")
 
 
 def _functions(project: Project):

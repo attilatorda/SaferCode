@@ -66,7 +66,7 @@ nobody can promise what happens then.
 | [crash-safe files](Files) | `fopen(path, "w")` empties the file before the new content is written. After a crash in between, the old content is lost. `rename` need not replace a file that exists, and nothing waits for the disk. | `sc_file_save` writes next to the old file and then replaces it in one step. If that fails, the old one is still there. |
 | [files in memory](Files) | A `FILE` is a file on the disk. `fmemopen` is POSIX and does not exist on Windows, and there is no standard way to map a file. | The same functions for a file on the disk, in memory or mapped. Tests need no disk. |
 | [logging](Logging) | `fprintf(stderr, ...)`. Levels, time, rotation and network are up to you, and a quotation mark in the text breaks a JSON line. | Levels, files that rotate, JSON, syslog, HTTP and a background thread. The text is escaped. |
-| [panics](Finding-Memory-Errors) | `assert` disappears with `NDEBUG`, which most release builds set. | `SC_CHECK` stays. Your own handler decides what happens, for example to write a log first. |
+| [panics](Finding-Memory-Errors) | `assert` disappears with `NDEBUG`, which most release builds set. | `SC_CHECK` stays, `SC_ASSERT` disappears: you choose. Your own handler decides what happens, for example to write a log first. |
 | [sentinel](Finding-Memory-Errors) | The sanitizers find more, and you should use them. But they need a build of their own, and do not exist for every compiler and system. | Two macros instead of `malloc` and `free`. Works with every compiler, names the line of the allocation, and can look at all blocks at any time. |
 | [memory map](Finding-Memory-Errors) | Nothing. A profiler shows calls of `malloc`, but knows nothing of arenas. | A page with every block, arena and pool over time, and the line each of them came from. |
 <!-- generated: end -->
@@ -391,9 +391,11 @@ not grow forever, and lines that other programs can read. `sc_log.h` is one head
 
 `assert` is for bugs, and most release builds remove it. But memory that is damaged must not
 be used in a release build either. `SC_CHECK` stays, and your handler can save what there is
-to save.
+to save. For checks that are too slow for a release there is `SC_ASSERT`. It calls the same
+handler, and a variable that only an assertion uses causes no warning in release builds.
 
-**C is enough if** the check is expensive and only makes sense while you develop.
+**C is enough if** the checks only make sense while you develop, and `abort` is all that
+should happen.
 
 ### Sentinel
 
