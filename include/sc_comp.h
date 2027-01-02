@@ -5,7 +5,7 @@
  * sc_comp.h
  * Components: give single objects an extra ability, without a new class.
  *
- * @sc_version 1.3.1
+ * @sc_version 2.0.1
  *
  *   typedef struct { char text[40]; } tooltip;
  *   static void tooltip_free(void *t) { FREE(t); }
@@ -117,8 +117,8 @@ static inline void *_sc_comp_remove(void *object, const sc_comp_type_t *type) {
 
 SC_HEADER_END
 
-#define SC_COMP_VERSION_MAJOR 1
-#define SC_COMP_VERSION_MINOR 3
+#define SC_COMP_VERSION_MAJOR 2
+#define SC_COMP_VERSION_MINOR 0
 #define SC_COMP_VERSION_PATCH 1
 
 #endif /* SC_COMP_H */

@@ -5,7 +5,7 @@
  * sc_msg.h
  * Messages: ask an object to do something without knowing whether it can.
  *
- * @sc_version 1.3.1
+ * @sc_version 2.0.1
  *
  *   typedef struct { int dx, dy; } move_t;
  *   SC_MSG_DEFINE(move, move_t);                 // with data
@@ -208,8 +208,8 @@ static inline void sc_msg_queue_destroy(sc_msg_queue_t *q) {
 
 SC_HEADER_END
 
-#define SC_MSG_VERSION_MAJOR 1
-#define SC_MSG_VERSION_MINOR 3
+#define SC_MSG_VERSION_MAJOR 2
+#define SC_MSG_VERSION_MINOR 0
 #define SC_MSG_VERSION_PATCH 1
 
 #endif /* SC_MSG_H */

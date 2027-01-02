@@ -5,7 +5,7 @@
  * sc_vec.h
  * A growing array of any type, used like an ordinary pointer.
  *
- * @sc_version 1.1.1
+ * @sc_version 2.0.1
  *
  *   int *numbers = NULL;                     // an empty vector
  *   if (SC_VEC_PUSH(numbers, 42) != 0) ...   // -1 if memory runs out
@@ -234,8 +234,8 @@ static inline void _sc_auto_vec(void *variable) { _sc_vec_free(variable, "AUTO_V
 
 SC_HEADER_END
 
-#define SC_VEC_VERSION_MAJOR 1
-#define SC_VEC_VERSION_MINOR 1
+#define SC_VEC_VERSION_MAJOR 2
+#define SC_VEC_VERSION_MINOR 0
 #define SC_VEC_VERSION_PATCH 1
 
 #endif /* SC_VEC_H */

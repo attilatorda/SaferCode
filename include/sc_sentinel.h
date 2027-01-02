@@ -5,7 +5,7 @@
  * sc_sentinel.h
  * Debug allocator that catches heap corruption and invalid frees.
  *
- * @sc_version 1.2.1
+ * @sc_version 2.0.1
  *
  * Define SC_DEBUG_SENTINEL for the whole program (every .c file) to enable it.
  * Without it these functions are plain malloc/realloc/free.
@@ -691,8 +691,8 @@ static inline void sc_sentinel_free(void *ptr) {
     sc_sentinel_free_at(ptr, NULL, 0);
 }
 
-#define SC_SENTINEL_VERSION_MAJOR 1
-#define SC_SENTINEL_VERSION_MINOR 2
+#define SC_SENTINEL_VERSION_MAJOR 2
+#define SC_SENTINEL_VERSION_MINOR 0
 #define SC_SENTINEL_VERSION_PATCH 1
 
 #endif /* SC_SENTINEL_H */

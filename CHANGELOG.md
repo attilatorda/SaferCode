@@ -4,7 +4,7 @@ All notable changes to SaferCode are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.0.1] - 2027-01-02
 
 New tests for how the features work together, and corrections of what they and a review of
 all headers found.
@@ -12,12 +12,12 @@ all headers found.
 ### Added
 - **Tests:** a matrix of all 31 features. Each one runs inside of, beside and through every
   other one, in every kind of memory, and while one allocation after the other fails. The
-  result is a new wiki page, [Feature matrix](docs/wiki/Feature-Matrix.md), which also
+  result is a new wiki page, [Feature matrix](https://github.com/attilatorda/SaferCode/wiki/Feature-Matrix), which also
   lists the rules to follow.
 - **Tests:** strings, containers, allocators, files, UTF-8 and money are compared with
   simple models in thousands of random operations.
 - **Tests:** CI also builds and tests for 32-bit Windows.
-- **Wiki:** [Compared with modern C](docs/wiki/Compared-With-Modern-C.md) says for each
+- **Wiki:** [Compared with modern C](https://github.com/attilatorda/SaferCode/wiki/Compared-With-Modern-C) says for each
   feature what C23 has, what is missing, and when C is enough. A program checks the claims.
 
 ### Fixed

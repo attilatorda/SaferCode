@@ -5,7 +5,7 @@
  * sc_file.h
  * File operations that survive a crash, and a lock between processes.
  *
- * @sc_version 1.0.1
+ * @sc_version 2.0.1
  *
  * fclose() and rename() only hand data to the operating system. After a power
  * failure a file can be empty although every call succeeded. These functions
@@ -399,7 +399,7 @@ static inline void sc_file_unlock(sc_file_lock_t *lock) {
 
 SC_HEADER_END
 
-#define SC_FILE_VERSION_MAJOR 1
+#define SC_FILE_VERSION_MAJOR 2
 #define SC_FILE_VERSION_MINOR 0
 #define SC_FILE_VERSION_PATCH 1
 

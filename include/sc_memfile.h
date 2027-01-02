@@ -5,7 +5,7 @@
  * sc_memfile.h
  * One file interface over five storage strategies.
  *
- * @sc_version 1.0.1
+ * @sc_version 2.0.1
  *
  * Modes
  *   SC_MEMFILE_MEMORY_VOLATILE   load into memory, discard changes on close
@@ -509,7 +509,7 @@ static inline sc_memfile_mode_t sc_memfile_mode(const sc_memfile_t *mf) {
 
 SC_HEADER_END
 
-#define SC_MEMFILE_VERSION_MAJOR 1
+#define SC_MEMFILE_VERSION_MAJOR 2
 #define SC_MEMFILE_VERSION_MINOR 0
 #define SC_MEMFILE_VERSION_PATCH 1
 

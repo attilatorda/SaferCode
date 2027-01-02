@@ -5,7 +5,7 @@
  * sc_view.h
  * String views: look at part of a text without copying it.
  *
- * @sc_version 1.0.1
+ * @sc_version 2.0.1
  *
  * A view is a pointer and a length. It can show a C string, an SC_String, a
  * line of a memfile, or a piece of any of them. Taking a view allocates
@@ -312,7 +312,7 @@ static inline SC_String *sc_view_replace(sc_view_t v, sc_view_t from, sc_view_t 
 
 SC_HEADER_END
 
-#define SC_VIEW_VERSION_MAJOR 1
+#define SC_VIEW_VERSION_MAJOR 2
 #define SC_VIEW_VERSION_MINOR 0
 #define SC_VIEW_VERSION_PATCH 1
 
