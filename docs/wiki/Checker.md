@@ -77,3 +77,31 @@ python tools/sc_checker/sc_check.py --format sarif --output checker.sarif src
 
 GitHub's code scanning shows SARIF files next to the code. `--format json` is for your
 own scripts. `--graph includes.dot` writes the include graph for Graphviz.
+
+## Checkers for the library itself
+
+`sc_checker` is small, and it is made for code that uses SaferCode. The library itself is also
+checked by three well-known static analyzers:
+
+| Checker | Good at |
+|---|---|
+| [clang-tidy](https://clang.llvm.org/extra/clang-tidy/) with the Clang static analyzer | following every path through a function |
+| [cppcheck](https://cppcheck.sourceforge.io) | finding suspicious code without compiling it |
+| GCC with `-fanalyzer` | memory that is freed twice, leaked or used after `free` |
+
+```sh
+python3 tools/static_analysis.py                # all that are installed
+python3 tools/static_analysis.py clang-tidy     # one of them
+```
+
+The script looks at every function of every header, with and without the options for debugging,
+and at all examples, tutorials and programs. Before that, each checker has to find a bug in a
+copy of a header, so that "nothing found" means something.
+
+These analyzers guess, and some of their warnings are wrong. Each one of those was looked at by
+hand and is in the list `ACCEPTED` of the script, with the reason. Anything new makes CI fail.
+To use clang-tidy for your own code, you can start with the file
+[`.clang-tidy`](https://github.com/attilatorda/SaferCode/blob/main/.clang-tidy).
+
+Analyzers find typical mistakes anywhere. [Proofs](Proofs) show for some functions that no input
+at all gives a wrong result.

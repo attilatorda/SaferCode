@@ -156,6 +156,7 @@ CMake target does it in Debug builds.
 - [Examples](examples): one small program for each feature
 - [Programs](programs): 14 small tools with unit tests, such as an e-mail parser, a JSON
   checker, a database in one file, and statistics with threads
+- [Proofs](proofs/README.md): what has been shown for every possible input, and how
 - [Changelog](CHANGELOG.md)
 
 ## Build and test
@@ -175,6 +176,9 @@ the address, undefined-behaviour and thread sanitizers. They cover 97% of the li
   [table in the wiki](docs/wiki/Feature-Matrix.md).
 - **Models:** thousands of random operations give the same result as a second, very simple
   implementation. `SC_TEST_SEED=42 ctest --test-dir build -R models` tries others.
+- **[Proofs](proofs/README.md):** 63 proofs show that the most important functions are right for
+  every possible input, not only for those of a test. The page explains how that works from zero.
+- **Static analysis:** clang-tidy, cppcheck and GCC's analyzer look at all headers and programs.
 - **The documentation:** all code in it is compiled, and the tables that compare features
   are written by programs.
 

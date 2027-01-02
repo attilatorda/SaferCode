@@ -13,6 +13,13 @@ All notable changes to SaferCode are listed here. The format follows
   the size of pictures, a mail merge, a diff, a smart home, a maze solver, a Markdown converter
   and a file compressor. Each one has unit tests, which also let memory run out at every
   place, and a page with real output that shows how it works.
+- **Proofs:** 63 proofs show for every possible input that important parts of the library do what
+  they promise, with the model checker CBMC: sizes, `ALLOC` and `FREE`, arenas, pools, vectors, strings, UTF-8, text,
+  the map, shared objects, queues between threads, binary data and money. 150 planted bugs show
+  that the proofs notice mistakes. [How it works, and every proof in
+  detail](https://github.com/attilatorda/SaferCode/blob/main/proofs/README.md)
+- **Static analysis:** clang-tidy, cppcheck and GCC's analyzer check all headers, examples,
+  tutorials and programs, with `tools/static_analysis.py` and in CI.
 - `SC_ASSERT(condition, message)`: like `SC_CHECK`, but only while you develop. With `NDEBUG` it
   leaves no code behind, and the condition is not evaluated. `SC_ASSERT_ENABLED` decides without
   `NDEBUG`. [When to use which](https://github.com/attilatorda/SaferCode/wiki/Finding-Memory-Errors#assertions)
@@ -21,7 +28,7 @@ All notable changes to SaferCode are listed here. The format follows
 
 ### Fixed
 - The second `FREE` of a block was not noticed if the block was at one of about 65,536 addresses
-  and its memory could still be read, for example in an arena.
+  and its memory could still be read, for example in an arena. A proof found this.
 - `sc_cpu_count` counted all cores of the computer. Now it counts those that the program may use,
   which can be fewer, for example in a container or with `taskset`.
 - On Linux and macOS, the program's signal handlers could run in the background threads of

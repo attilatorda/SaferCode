@@ -1,4 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Linux does not run them with the line endings of Windows, for example in WSL.
+*.sh text eol=lf
 # Their sizes are part of the examples.
 programs/*/sample/* -text

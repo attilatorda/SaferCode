@@ -36,6 +36,7 @@ C on top of `malloc`, `calloc`, `realloc` and `free`, with no dependencies.
 - [Compared with modern C](Compared-With-Modern-C): what C23 already gives you, what each
   feature adds to it, and when C is enough
 - [Feature matrix](Feature-Matrix): which features work together, and the rules to follow
+- [Proofs](Proofs): what has been shown for every possible input, and what has not
 - [Questions and limits](Questions-And-Limits): threads, MSVC, C23, and when not
   to use it
 

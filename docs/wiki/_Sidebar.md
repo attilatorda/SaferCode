@@ -13,6 +13,7 @@
 - [Files and binary data](Files)
 - [Logging](Logging)
 - [Checking your code](Checker)
+- [Proofs](Proofs)
 - [Compared with plain C](Compared-With-Plain-C)
 - [Compared with modern C](Compared-With-Modern-C)
 - [Feature matrix](Feature-Matrix)

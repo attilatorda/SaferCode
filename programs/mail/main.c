@@ -14,8 +14,9 @@ static void print(sc_view_t text) {
     uint32_t c;
     while (sc_utf8_next(&text, &c)) {
         char bytes[4];
+        size_t length = sc_utf8_encode(c, bytes);
         if (c == '\n' || c == '\t' || (c >= 32 && (c < 127 || c >= 160)))
-            (void)fwrite(bytes, 1, sc_utf8_encode(c, bytes), stdout);
+            (void)fwrite(bytes, 1, length, stdout);
     }
 }
 

@@ -85,3 +85,35 @@ jobs:
           last=$(git describe --tags --abbrev=0 HEAD^)
           python tools/sc_checker/sc_check.py --baseline "$last" --cc gcc \
             --only version-tag,version-mismatch,version-bump,abi-break include companion
+
+  proofs:
+    name: Proofs (${{ matrix.what }})
+    runs-on: ubuntu-24.04            # what the tools are made for
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: every input,  args: "" }
+          - { what: planted bugs, args: --bugs }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download CBMC and Bitwuzla
+        run: sh proofs/get_tools.sh "$RUNNER_TEMP/proof-tools"
+      - name: Prove
+        run: python3 proofs/run_proofs.py --tools "$RUNNER_TEMP/proof-tools" --limit 900 ${{ matrix.args }}
+
+  static-analysis:
+    name: Static analysis (${{ matrix.checkers }})
+    runs-on: ubuntu-24.04            # other versions have other findings
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        checkers: [clang-tidy, gcc cppcheck]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the checkers
+        run: sudo apt-get update && sudo apt-get install -y clang-tidy cppcheck
+      - name: Check
+        run: python3 tools/static_analysis.py ${{ matrix.checkers }}

@@ -34,10 +34,12 @@ static void test_wrong_mazes(void) {
     CHECK_INT(solve("SES ", NULL), MAZE_WRONG);
 }
 
+static int smaller(int a, int b) { return a < b ? a : b; }
+
 /* The number of steps, found in a slow and simple way: each round, every cell looks at its
  * neighbours. */
 static long long slow_steps(const char *cells, int width, int height) {
-    int away[64], changed = 1, end = 0;
+    int away[64] = { 0 }, changed = 1, end = 0;
     for (int i = 0; i < width * height; i++) {
         SC_AT(away, i) = cells[i] == 'S' ? 0 : 1000;
         if (cells[i] == 'E') end = i;
@@ -47,10 +49,10 @@ static long long slow_steps(const char *cells, int width, int height) {
         for (int i = 0; i < width * height; i++) {
             int x = i % width, best = away[i];
             if (cells[i] == '#') continue;
-            if (x > 0 && away[i - 1] + 1 < best)                   best = away[i - 1] + 1;
-            if (x + 1 < width && away[i + 1] + 1 < best)           best = away[i + 1] + 1;
-            if (i >= width && away[i - width] + 1 < best)          best = away[i - width] + 1;
-            if (i + width < width * height && away[i + width] + 1 < best) best = away[i + width] + 1;
+            if (x > 0)                      best = smaller(best, SC_AT(away, i - 1) + 1);
+            if (x + 1 < width)              best = smaller(best, SC_AT(away, i + 1) + 1);
+            if (i >= width)                 best = smaller(best, SC_AT(away, i - width) + 1);
+            if (i + width < width * height) best = smaller(best, SC_AT(away, i + width) + 1);
             if (best < away[i]) { SC_AT(away, i) = best; changed = 1; }
         }
     }

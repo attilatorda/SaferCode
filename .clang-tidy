@@ -1,0 +1,40 @@
+# For tools/static_analysis.py and for editors. See docs/wiki/Checker.md.
+#
+# Left out:
+#   insecureAPI.*            wants strcpy_s and friends, which only Microsoft's library has
+#   reserved-identifier      names with _sc_ in front are internal names of this library
+#   easily-swappable         a matter of taste
+#   multi-level-implicit     SC_VEC_ macros pass the address of a typed pointer on purpose
+#   casting-through-void     how a struct is reached from its first member
+#   implicit-widening        small constant sizes
+#   int-to-ptr               addresses are numbers in the alignment calculations
+#   EnumCastOutOfRange       options of the log may be combined
+#   assignment-in-if, inc-dec-in-conditions, narrowing, macro-parentheses: GCC and Clang warn
+#                            about the real cases
+#   suspicious-include       tests of programs include the .c file that they test
+Checks: >
+  -*,
+  clang-analyzer-*,
+  bugprone-*,
+  concurrency-*,
+  performance-*,
+  portability-*,
+  cert-err34-c,
+  cert-env33-c,
+  -clang-analyzer-security.insecureAPI.*,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -bugprone-reserved-identifier,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-multi-level-implicit-pointer-conversion,
+  -bugprone-casting-through-void,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-inc-dec-in-conditions,
+  -bugprone-suspicious-include,
+  -bugprone-narrowing-conversions,
+  -bugprone-macro-parentheses,
+  -performance-no-int-to-ptr
+HeaderFilterRegex: '.*sc_[a-z_0-9]+\.h$|.*programs.*\.h$'
+CheckOptions:
+  bugprone-assert-side-effect.AssertMacros: 'assert,SC_ASSERT'
+  bugprone-assert-side-effect.CheckFunctionCalls: false

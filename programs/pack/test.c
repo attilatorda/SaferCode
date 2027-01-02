@@ -53,6 +53,7 @@ static void test_damaged(void) {
     const sc_view_t data = SC_VIEW("the quick brown fox jumps over the lazy dog, and the dog sleeps");
     SC_String *packed, *back;
     CHECK_INT(pack(data, &packed), PACK_OK);
+    if (!packed) return;
     for (size_t size = 0; size < packed->length; size++)
         CHECK_INT(unpack(sc_view_n(packed->data, size), &back), PACK_DAMAGED);
     for (size_t at = 0; at < packed->length; at++) {
